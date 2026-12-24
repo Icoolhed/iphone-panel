@@ -1,0 +1,19 @@
+partdown 3
+part "V test" {
+  material "PETG"
+  color "#1b1c1f"
+  made by print(walls: 3, infill: 20)
+  param wing = 95 mm "Half width of the foot"
+  param wedge = 26 deg "Slope of the back edges"
+  param tail_y = 100 mm "Reach behind the phone"
+  param t = 1.6 mm "Thickness"
+  let shoulder_y = tail_y - (wing - 20 mm) * tan(wedge)
+  // The stand's outline from the wings back, with a hole to save plastic
+  sketch plan on xy {
+    outer = polygon([[-wing, 40 mm], [wing, 40 mm], [wing, shoulder_y], [20 mm, tail_y], [-20 mm, tail_y], [-wing, shoulder_y]])
+  }
+  base = extrude(plan, t)
+  sketch window_plan on xy { gap = rect(120 mm, 14 mm, center: [0, 60 mm]) }
+  window = cut(window_plan)
+  frame print_bed = place(base.bottom, at: [0, 0])
+}

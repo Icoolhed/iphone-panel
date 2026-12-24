@@ -1,0 +1,10 @@
+partdown 3
+assembly "iPhone 12 stand" {
+  use stand = part("stand.part")
+  use plate = part("plate.part")
+  use line = part("red_line.part")
+  use phone = part("phone.part")
+  joint slide = fixed(stand.plate_seat, plate.seat, same_way: true)
+  joint line_joint = fixed(stand.line_floor, line.under, same_way: true)
+  joint phone_joint = fixed(stand.rest, phone.back, same_way: true)
+}

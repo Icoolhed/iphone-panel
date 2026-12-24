@@ -5,3 +5,6 @@ __pycache__/
 *.pyc
 node_modules/
 # Compiled asset output belongs here too (e.g. static/app.css): deploy.sh rebuilds it on every deploy.
+
+# The key that opens the panel, made on first start
+key.txt

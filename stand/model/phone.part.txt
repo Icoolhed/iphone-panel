@@ -1,0 +1,19 @@
+partdown 3
+part "iPhone 12" {
+  material "Phone" (density: 2100 kg/m3)
+  mass 164 g
+  color "#10131c"
+  bought
+  designation ""
+  // rough: a plain body with the camera's bump, to check the fit
+  sketch plan on xy { outline = rect(146.7 mm, 71.5 mm, center: [0, 35.75 mm], corner: 10.5 mm) }
+  body = extrude(plan, 7.4 mm)
+  rim = fillet(edges(body.top, body.sides) + edges(body.bottom, body.sides), 0.5 mm)
+  // The camera is at the upper left when the port points right
+  sketch camera_plan on body.bottom { bump = rect(28.5 mm, 28.5 mm, center: [-55.3 mm, -53.8 mm], corner: 7 mm) }
+  camera = extrude(camera_plan, 1.6 mm)
+  sketch screen_plan on body.top { glass = rect(139.8 mm, 64.6 mm, center: [0, 35.75 mm], corner: 7 mm) }
+  screen = cut(screen_plan, depth: 0.05 mm)
+  color screen.floor "#24304a"
+  frame back = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

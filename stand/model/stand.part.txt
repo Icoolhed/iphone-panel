@@ -1,0 +1,115 @@
+partdown 3
+part "Stand" {
+  material "PETG"
+  color "#1b1c1f"
+  made by print(walls: 4, infill: 60, multicolor: true)
+  or made by print(process: "SLS"), material "PA12"
+
+  param lean = 28 deg in 20..35 deg "Lean back from upright"
+  param phone_l = 146.7 mm in 130..170 mm "Phone length"
+  param phone_t = 7.4 mm in 6..12 mm "Phone thickness"
+  param gap = 0.6 mm in 0.3..1.5 mm "Play around the phone"
+  param side_gap = 0.4 mm in 0.2..1 mm "Play at each end of the phone"
+  param wing = 95 mm in 85..110 mm "Half width of the foot"
+  param lip_h = 3 mm in 2..5 mm "Lip height"
+  param slab = 9 mm in 8..12 mm "Backrest thickness"
+  param base_t = 8 mm in 6..12 mm "Base thickness"
+  param wedge = 26 deg in 15..32 deg "Slope of the back edges"
+  // why: a longer tail keeps the stand from tipping when the screen is pressed hard high up
+  param tail_y = 100 mm in 80..115 mm "Reach behind the phone"
+  param cable = 5 mm in 3..7 mm "Cable channel"
+  param strip_w = 2.4 mm in 1.6..4 mm "Red line width"
+
+  // The phone's lower back edge sits at this point
+  let y0 = -18 mm
+  let z0 = 14 mm
+  let c = cos(lean)
+  let s = sin(lean)
+  let half = 78 mm
+  let shoulder_y = tail_y - (wing - 20 mm) * tan(wedge)
+  let nose = phone_t + gap
+  // u is out toward the viewer, v is up along the phone
+  let at_uv = formula(u, v, is: [y0 - u * c + v * s, z0 + u * s + v * c])
+
+  // The base plate that everything grows from
+  // rough: the monitor foot's V is about 120 degrees, read from a photo. The back edges slope less than that, so the two shoulders touch first and hold the stand straight
+  let footprint = [[-62 mm, -46 mm], [62 mm, -46 mm], [half, -30 mm], [wing, 0], [wing, shoulder_y], [20 mm, tail_y], [-20 mm, tail_y], [-wing, shoulder_y], [-wing, 0], [-half, -30 mm]]
+  sketch base_plan on xy { outline = polygon(footprint) }
+  base = extrude(base_plan, base_t)
+
+  // The sloped front, with the ledge that carries the phone
+  sketch prow_side on yz { outline = polygon([[-46 mm, 0], [-46 mm, 5 mm], at_uv(nose + 3.6 mm, 0), at_uv(-1 mm, 0), at_uv(-1 mm, -12 mm), [-8 mm, 0]]) }
+  prow = extrude(prow_side, 2 * half, both: true)
+
+  // The leaning backrest, stepped to stay clear of the camera at the upper left
+  frame rest = place(origin: [0, y0, z0], z: [0, -c, s], x: [1, 0, 0])
+  let rest_shape = [[-74 mm, -14 mm], [74 mm, -14 mm], [74 mm, 18 mm], [66 mm, 25 mm], [37.5 mm, 34 mm], [37.5 mm, 54 mm], [33 mm, 59 mm], [-33 mm, 59 mm], [-37.5 mm, 54 mm], [-37.5 mm, 34 mm], [-66 mm, 25 mm], [-74 mm, 18 mm]]
+  sketch rest_plan on rest { outline = polygon(rest_shape) }
+  backrest = extrude(rest_plan, slab, down: true)
+
+  // Two thin fins stop the backrest from flexing when the screen is tapped
+  sketch fin_side on yz(33 mm) { outline = polygon([[-14 mm, 2 mm], at_uv(-2 mm, 12 mm), at_uv(-2 mm, 56 mm), at_uv(-slab, 56 mm), at_uv(-slab - 9 mm, 50 mm), [tail_y - 9 mm, base_t + 5 mm], [tail_y - 9 mm, 2 mm]]) }
+  fin = extrude(fin_side, 7 mm)
+  other_fin = mirror(fin, across: yz)
+
+  // A low bar ties the fins together at the tail, where the stand pushes against the monitor's foot
+  sketch tail_side on yz { outline = polygon([[tail_y - 26 mm, 2 mm], [tail_y, 2 mm], [tail_y, base_t + 5 mm], [tail_y - 3 mm, base_t + 8 mm], [tail_y - 20 mm, base_t + 8 mm], [tail_y - 26 mm, base_t + 2 mm]]) }
+  tail_bar = extrude(tail_side, 80 mm, both: true)
+
+  // Corner cups hold the lower corners, the middle stays open for swiping up
+  let cup_in = phone_l / 2 + side_gap
+  sketch lip_side on yz(32 mm) { outline = polygon([at_uv(nose, -4 mm), at_uv(nose, lip_h), at_uv(nose + 1.4 mm, lip_h), at_uv(nose + 3.6 mm, 0), at_uv(nose + 3.6 mm, -4 mm)]) }
+  lip = extrude(lip_side, half - 32 mm)
+  // why: tall cheeks hold the ends when the screen is swiped. The right one stops below the charging port
+  let cheek_shape = formula(h, is: [at_uv(-1 mm, -14 mm), at_uv(-slab, -14 mm), at_uv(-slab, h - 8 mm), at_uv(-slab + 4 mm, h), at_uv(2 mm, h), at_uv(nose + 1.4 mm, h - 8 mm), at_uv(nose + 1.4 mm, lip_h), at_uv(nose + 3.6 mm, 0), at_uv(nose + 3.6 mm, -4 mm), at_uv(-1 mm, -4 mm)])
+  sketch cheek_side on yz(cup_in) { outline = polygon(cheek_shape(24 mm)) }
+  cheek = extrude(cheek_side, half - cup_in)
+  sketch tall_side on yz(-half) { outline = polygon(cheek_shape(42 mm)) }
+  tall_cheek = extrude(tall_side, half - cup_in)
+  other_lip = mirror(lip, across: yz)
+
+  // Trims everything to the footprint
+  trim = cut(base_plan, outside: true)
+  // Nothing may reach below the desk
+  desk = cut(below: xy(0 mm))
+
+  // Room under the volume buttons and the mute switch, which face down
+  // rough: the button places are read off Apple's drawing from memory, with a wide margin
+  sketch button_plan on rest { room = rect(51 mm, 2.4 mm, center: [-27.5 mm, -1.2 mm]) }
+  buttons = cut(button_plan, from: -7.4 mm, depth: 7.4 mm)
+
+  // T-shaped slot for the charging plate, open at the top
+  sketch slot_plan on rest { window = rect(59 mm, 70 mm, center: [0, 39 mm]) }
+  slot = cut(slot_plan, depth: slab)
+  sketch rail_plan on rest { groove = rect(66 mm, 70 mm, center: [0, 39 mm]) }
+  rails = cut(rail_plan, from: 3 mm, depth: 3.2 mm)
+
+  // The way down for a charging puck's cable and plug
+  sketch chute_plan on xy(20 mm) { well = rect(15 mm, 11 mm, center: [0, -11 mm]) }
+  chute = cut(chute_plan, depth: 20 mm)
+
+  // Cable channel in the underside, from the right-hand side and the chute to the tail
+  sketch channel_plan on base.bottom { groove = stroke([[125 mm, -20 mm], [16 mm, -20 mm], [0, -36 mm], [0, -130 mm]], width: cable) + rect(cable, 46 mm, center: [0, -13 mm]) }
+  channel = cut(channel_plan, depth: cable)
+
+  // Openings that save plastic and let warm air out behind the phone
+  sketch window_plan on xy {
+    inner = polygon([[8 mm, 31 mm], [29 mm, 31 mm], [29 mm, tail_y - 34 mm], [18 mm, tail_y - 28 mm], [8 mm, tail_y - 28 mm]], corner: 2 mm)
+    outer = polygon([[42 mm, 31 mm], [67 mm, 31 mm], [67 mm, shoulder_y - 7 mm], [42 mm, shoulder_y + 5 mm]], corner: 2 mm)
+    all = inner + outer + mirror(inner, across: y) + mirror(outer, across: y)
+  }
+  windows = cut(window_plan)
+
+  // Seat for the red line, printed in place in red, so there is no play
+  let front_a = at_uv(nose + 3.6 mm, 0)
+  let front_l = sqrt((front_a[0] + 46 mm) * (front_a[0] + 46 mm) + (front_a[1] - 5 mm) * (front_a[1] - 5 mm))
+  let fy = (front_a[0] + 46 mm) / front_l
+  let fz = (front_a[1] - 5 mm) / front_l
+  frame line_seat = place(origin: [0, -46 mm + 6 mm * fy, 5 mm + 6 mm * fz], z: [0, -fz, fy], x: [1, 0, 0])
+  sketch line_plan on line_seat { groove = rect(116 mm, strip_w) }
+  line_groove = cut(line_plan, depth: 2 mm)
+
+  frame print_bed = place(base.bottom, at: [0, 0])
+  frame line_floor = place(origin: [0, -46 mm + 6 mm * fy + 2 mm * fz, 5 mm + 6 mm * fz - 2 mm * fy], z: [0, -fz, fy], x: [1, 0, 0])
+  frame plate_seat = place(origin: [0, y0 + 4 mm * s, z0 + 4 mm * c], z: [0, -c, s], x: [1, 0, 0])
+}

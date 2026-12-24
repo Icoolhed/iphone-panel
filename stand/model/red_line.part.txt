@@ -1,0 +1,11 @@
+partdown 3
+part "Red line" {
+  use stand = part("stand.part")
+  material "PETG"
+  color "#d3182b"
+  made by print(walls: 4, infill: 60, multicolor: true)
+  // The thin red line that echoes the monitor's foot
+  sketch plan on xy { outline = rect(116 mm, stand.strip_w) }
+  strip = extrude(plan, 2 mm)
+  frame under = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

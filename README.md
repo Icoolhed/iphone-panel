@@ -1,4 +1,33 @@
-# repo-template
-Template for new repos: a deploy script for self-hosted apps (`deploy.sh`) and a CI workflow that tests it. Use this template when creating a new repo.
+# iphone-panel
 
-Deploying a self-hosted app from a repo made from this template: see [docs/DEPLOY.md](docs/DEPLOY.md).
+An old iPhone as a small desk display for a Windows PC, in a 3D printed stand. A homemade take on the Corsair Xeneon Edge.
+
+The PC serves a web page on the local network and the phone shows it full screen. It shows the clock, GPU, CPU and memory load, and the current track, with buttons for music and volume. No jailbreak or app is needed.
+
+## Start
+
+Needs Windows and Node 22 or newer. There is nothing to install. GPU figures need an NVIDIA card.
+
+```
+node server.mjs
+```
+
+It prints the address to open on the phone. In Safari, choose Share, then Add to Home Screen, and open it from there to get full screen. Set Auto-Lock to Never.
+
+The address holds a key, stored in `key.txt` and made on first start. Anyone on the network with that address can see the figures and press the buttons. Traffic is plain HTTP, so use it at home only. `node server.mjs 127.0.0.1` keeps it on the PC.
+
+## Stand
+
+`stand/` has the print files, for an iPhone 12 without a case in the V of an LG UltraGear monitor foot. PETG, no supports.
+
+- `v-test.3mf`: a thin test of the V outline. Print this first.
+- `iphone-stand-plate-1.3mf`: the stand, black with a red line (two filaments).
+- `iphone-stand-plate-2.3mf`: the charging plate.
+
+The stand has not been printed yet, and the V angle was read from a photo. `stand/model/` has the source in Partdown.
+
+## Planned
+
+Swipe between pages and skins, an easy way to add pages, and a streamer board.
+
+`deploy.sh`, `docs/` and `tests/` come from the repo template and are not used here.
