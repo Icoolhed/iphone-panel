@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Stub for git: passes every call through to the real git ($DT_REAL_GIT), except that with
+# the flag git_status_fails, `git status` fails the way it does on a corrupt repository.
+if [ -f "$DT_STATE/git_status_fails" ] && [ "${1:-}" = "status" ]; then
+  echo "fatal: index file corrupt" >&2
+  exit 128
+fi
+exec "$DT_REAL_GIT" "$@"

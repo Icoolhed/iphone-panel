@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Stub for curl <HEALTH_URL>: answers with the commit the web service is running.
+# Flags: slow_web = N refuses the first N requests (still starting); health_old keeps
+# answering with the previous commit.
+S="$DT_STATE"
+n=$(( $(cat "$S/curl_calls" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$S/curl_calls"
+if [ -f "$S/slow_web" ] && [ "$n" -le "$(cat "$S/slow_web")" ]; then
+  echo "curl: (7) Failed to connect" >&2; exit 7
+fi
+commit="$(cat "$S/running_$(cat "$S/web_service")")"
+if [ -f "$S/health_old" ]; then commit="$(cat "$S/prev")"; fi
+echo "{\"status\":\"ok\",\"commit\":\"$commit\"}"

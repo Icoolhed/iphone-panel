@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Stub for `journalctl -u <svc> --since @<epoch> ...`: prints the service's lines logged
+# since then. Flag journal_delay_<svc> = N: the first N reads after a restart show nothing
+# (a worker that logs its commit a moment after the web app is already up).
+svc=""; since=0
+while [ $# -gt 0 ]; do
+  case "$1" in -u) svc="$2"; shift 2 ;; --since) since="${2#@}"; shift 2 ;; *) shift ;; esac
+done
+S="$DT_STATE"
+if [ -f "$S/journal_delay_$svc" ]; then
+  reads=$(( $(cat "$S/journal_reads_$svc" 2>/dev/null || echo 0) + 1 ))
+  echo "$reads" > "$S/journal_reads_$svc"
+  if [ "$reads" -le "$(cat "$S/journal_delay_$svc")" ]; then exit 0; fi
+fi
+if [ -f "$S/journal_$svc" ]; then
+  while read -r ts line; do
+    if [ "$ts" -ge "$since" ]; then echo "$line"; fi
+  done < "$S/journal_$svc"
+fi
+exit 0

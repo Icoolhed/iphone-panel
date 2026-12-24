@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Stub for cmp: a path under /etc/systemd/system is read from $DT_STATE/etc instead (the
+# units "installed" so far, see the sudo stub); everything else goes to the real cmp.
+args=()
+for arg in "$@"; do
+  case "$arg" in
+    /etc/systemd/system/*) args+=("$DT_STATE/etc/${arg##*/}") ;;
+    *) args+=("$arg") ;;
+  esac
+done
+exec "$DT_REAL_CMP" "${args[@]}"

@@ -1,0 +1,28 @@
+# Example unit for the web app. To use it: copy this file to <your-service>.service in
+# this folder, put that same name in SERVICES in deploy.sh, replace every "myapp" and
+# every path below, and commit it. deploy.sh installs it into /etc/systemd/system
+# itself. See docs/DEPLOY.md.
+
+[Unit]
+Description=myapp web app
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# The account that owns the checkout and runs deploy.sh.
+User=myapp
+Group=myapp
+WorkingDirectory=/srv/myapp
+EnvironmentFile=/srv/myapp/.env
+# Python buffers stdout when it is not a terminal; without this the startup line
+# "commit=<sha>" can sit in a buffer and deploy.sh never sees it in the journal.
+Environment=PYTHONUNBUFFERED=1
+# Loopback only: the tunnel is the only public way in. Any server works; what matters
+# is 127.0.0.1 and a port that matches HEALTH_URL in deploy.sh.
+ExecStart=/srv/myapp/venv/bin/uvicorn myapp.web:app --host 127.0.0.1 --port 8001
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

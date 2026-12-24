@@ -1,0 +1,27 @@
+name: CI
+
+# This is the workflow deploy.sh's CI gate reads (CI_WORKFLOW="ci.yml"): it only deploys
+# code that a green run of this workflow covered. So every project made from this template
+# adds its own test steps to THIS workflow, below the deploy script's own tests, instead
+# of to a new workflow file. Tests in another workflow are invisible to the gate. If you
+# rename this file, change CI_WORKFLOW in deploy.sh to match.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: deploy.sh scenarios
+        run: python3 tests/deploy/run_scenarios.py
+
+      # Add this project's own test steps here: install its dependencies, run its tests.

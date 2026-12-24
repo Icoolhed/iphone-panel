@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Stub for sudo: records the call. `install` of a unit file writes it into $DT_STATE/etc,
+# which stands in for /etc/systemd/system (the cmp stub reads it from there). systemctl
+# goes to the systemctl stub.
+echo "sudo $*" >> "$DT_STATE/calls.log"
+case "$1" in
+  install)
+    src="${*: -2:1}"; dst="${*: -1}"
+    cp "$src" "$DT_STATE/etc/${dst##*/}" ;;
+  systemctl) shift; exec systemctl "$@" ;;
+  *) exec "$@" ;;
+esac

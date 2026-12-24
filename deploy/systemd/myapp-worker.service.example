@@ -1,0 +1,28 @@
+# Example unit for a background worker. To use it: copy this file to <your-service>.service
+# in this folder, put that same name in SERVICES in deploy.sh, replace every "myapp" and
+# every path below, and commit it. deploy.sh installs it into /etc/systemd/system
+# itself. See docs/DEPLOY.md.
+
+[Unit]
+Description=myapp background worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Long-running (Type=simple): deploy.sh checks that it logged commit=<sha> after the
+# restart and that it is still the same process STABLE_SECONDS later. A oneshot job
+# has no running process to check; run it from a timer instead of listing it here.
+Type=simple
+# The account that owns the checkout and runs deploy.sh.
+User=myapp
+Group=myapp
+WorkingDirectory=/srv/myapp
+EnvironmentFile=/srv/myapp/.env
+# See the web unit: keeps the startup "commit=<sha>" line from sitting in a buffer.
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/srv/myapp/venv/bin/python -m myapp.worker
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

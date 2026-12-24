@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Stub for systemctl. `restart` makes each service run the checkout's current HEAD: a new
+# PID and a "commit=<sha>" journal line. `show -p MainPID` reports the PID.
+# Scenario flags in $DT_STATE:
+#   stale_<svc>      the service keeps running (and logging) the previous commit
+#   crashloop_<svc>  on the new commit, the PID changes every time it is read
+#   show_fails       on the new commit, `systemctl show` fails
+S="$DT_STATE"; prev="$(cat "$S/prev")"
+echo "systemctl $*" >> "$S/calls.log"
+case "$1" in
+  daemon-reload) ;;
+  restart)
+    shift
+    head="$(git -C "$DT_VM" rev-parse HEAD)"
+    for svc in "$@"; do
+      commit="$head"
+      if [ -f "$S/stale_$svc" ]; then commit="$prev"; fi
+      echo "$commit" > "$S/running_$svc"
+      echo $(( $(cat "$S/pid_$svc") + 1 )) > "$S/pid_$svc"
+      echo "$(date +%s) commit=$commit" >> "$S/journal_$svc"
+      rm -f "$S/journal_reads_$svc"
+    done ;;
+  show)
+    svc="${*: -1}"; running="$(cat "$S/running_$svc")"
+    if [ -f "$S/show_fails" ] && [ "$running" != "$prev" ]; then echo "Failed to connect to bus" >&2; exit 1; fi
+    if [ -f "$S/crashloop_$svc" ] && [ "$running" != "$prev" ]; then
+      echo $(( $(cat "$S/pid_$svc") + 1 )) > "$S/pid_$svc"
+    fi
+    cat "$S/pid_$svc" ;;
+  *) echo "systemctl stub: unexpected call: $*" >&2; exit 1 ;;
+esac
