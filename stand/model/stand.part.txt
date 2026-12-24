@@ -17,6 +17,8 @@ part "Stand" {
   param wedge = 26 deg in 15..32 deg "Slope of the back edges"
   // why: a longer tail keeps the stand from tipping when the screen is pressed hard high up
   param tail_y = 100 mm in 80..115 mm "Reach behind the phone"
+  // rough: photos put the underside of the monitor's foot about 15 mm above the desk, so the stops reach well past it
+  param stop_h = 35 mm in 25..45 mm "Height of the rear stops"
   param cable = 5 mm in 3..7 mm "Cable channel"
   param strip_w = 2.4 mm in 1.6..4 mm "Red line width"
 
@@ -32,7 +34,7 @@ part "Stand" {
   let at_uv = formula(u, v, is: [y0 - u * c + v * s, z0 + u * s + v * c])
 
   // The base plate that everything grows from
-  // rough: the monitor foot's V is about 120 degrees, read from a photo. The back edges slope less than that, so the two shoulders touch first and hold the stand straight
+  // rough: each side of the monitor foot's V slopes about 34 to 38 degrees, worked out from a photo of the printed test piece. The back edges slope less than that, so the two shoulders touch first and hold the stand straight
   let footprint = [[-62 mm, -46 mm], [62 mm, -46 mm], [half, -30 mm], [wing, 0], [wing, shoulder_y], [20 mm, tail_y], [-20 mm, tail_y], [-wing, shoulder_y], [-wing, 0], [-half, -30 mm]]
   sketch base_plan on xy { outline = polygon(footprint) }
   base = extrude(base_plan, base_t)
@@ -52,9 +54,14 @@ part "Stand" {
   fin = extrude(fin_side, 7 mm)
   other_fin = mirror(fin, across: yz)
 
-  // A low bar ties the fins together at the tail, where the stand pushes against the monitor's foot
+  // A low bar ties the fins together at the tail, behind the phone
   sketch tail_side on yz { outline = polygon([[tail_y - 26 mm, 2 mm], [tail_y, 2 mm], [tail_y, base_t + 5 mm], [tail_y - 3 mm, base_t + 8 mm], [tail_y - 20 mm, base_t + 8 mm], [tail_y - 26 mm, base_t + 2 mm]]) }
   tail_bar = extrude(tail_side, 80 mm, both: true)
+
+  // The monitor's foot floats above the desk, so the base alone would slide in under it. These two stops stand tall enough to meet it
+  sketch stop_side on yz(81 mm) { outline = polygon([[4 mm, 2 mm], [4 mm, base_t], [shoulder_y - 14 mm, stop_h], [tail_y, stop_h], [tail_y, 2 mm]]) }
+  stop = extrude(stop_side, wing - 81 mm)
+  other_stop = mirror(stop, across: yz)
 
   // Corner cups hold the lower corners, the middle stays open for swiping up
   let cup_in = phone_l / 2 + side_gap

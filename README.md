@@ -20,11 +20,11 @@ The address holds a key, stored in `key.txt` and made on first start. Anyone on 
 
 `stand/` has the print files, for an iPhone 12 without a case in the V of an LG UltraGear monitor foot. PETG, no supports.
 
-- `v-test.3mf`: a thin test of the V outline. Print this first.
+- `v-test.3mf`: a light test of the back edge and its two tall stops, with a line every 5 mm. Print this first, in a light color.
 - `iphone-stand-plate-1.3mf`: the stand, black with a red line (two filaments).
 - `iphone-stand-plate-2.3mf`: the charging plate.
 
-The stand has not been printed yet, and the V angle was read from a photo. `stand/model/` has the source in Partdown.
+The stand has not been printed yet. A first flat test piece showed that the monitor foot floats above the desk, so the stand got two 35 mm stops at the back. `stand/model/` has the source in Partdown.
 
 ## Planned
 

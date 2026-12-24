@@ -1,19 +1,29 @@
 partdown 3
-part "V test" {
+part "V test 2" {
   material "PETG"
-  color "#1b1c1f"
-  made by print(walls: 3, infill: 20)
+  color "#f4f4f2"
+  made by print(walls: 2, infill: 15)
   param wing = 95 mm "Half width of the foot"
   param wedge = 26 deg "Slope of the back edges"
   param tail_y = 100 mm "Reach behind the phone"
   param t = 1.6 mm "Thickness"
+  param stop_h = 35 mm "Height of the rear stops"
   let shoulder_y = tail_y - (wing - 20 mm) * tan(wedge)
-  // The stand's outline from the wings back, with a hole to save plastic
-  sketch plan on xy {
-    outer = polygon([[-wing, 40 mm], [wing, 40 mm], [wing, shoulder_y], [20 mm, tail_y], [-20 mm, tail_y], [-wing, shoulder_y]])
-  }
+  // The stand's outline at the back, opened up to save plastic
+  sketch plan on xy { outer = polygon([[-wing, 40 mm], [wing, 40 mm], [wing, shoulder_y], [20 mm, tail_y], [-20 mm, tail_y], [-wing, shoulder_y]]) }
   base = extrude(plan, t)
-  sketch window_plan on xy { gap = rect(120 mm, 14 mm, center: [0, 60 mm]) }
+  // The same rear stops as on the stand
+  sketch stop_plan on xy { foot = polygon([[81 mm, shoulder_y - 14 mm], [wing, shoulder_y - 14 mm], [wing, shoulder_y], [81 mm, shoulder_y + 14 mm * tan(wedge)]]) }
+  stop = extrude(stop_plan, stop_h)
+  other_stop = mirror(stop, across: yz)
+  sketch window_plan on xy { gap = polygon([[-68 mm, 50 mm], [68 mm, 50 mm], [68 mm, 64 mm], [16 mm, 89 mm], [-16 mm, 89 mm], [-68 mm, 64 mm]]) }
   window = cut(window_plan)
+  // A line every 5 mm up the front, to read off the height of the monitor's foot
+  frame front = place(origin: [0, shoulder_y - 14 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch marks on front {
+    a = rect(14 mm, 0.8 mm, center: [88 mm, 5 mm]) + rect(14 mm, 0.8 mm, center: [88 mm, 10 mm]) + rect(14 mm, 0.8 mm, center: [88 mm, 15 mm]) + rect(14 mm, 0.8 mm, center: [88 mm, 20 mm]) + rect(14 mm, 0.8 mm, center: [88 mm, 25 mm]) + rect(14 mm, 0.8 mm, center: [88 mm, 30 mm])
+    both = a + mirror(a, across: y)
+  }
+  lines = cut(marks, depth: 0.6 mm)
   frame print_bed = place(base.bottom, at: [0, 0])
 }
