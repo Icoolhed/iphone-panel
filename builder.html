@@ -771,7 +771,7 @@
   // While backgrounds change by themselves, the one you choose is also the one that shows now.
   const everywhere = field => { setting({ field }); if (shuffled) { shuffled = field || 'waves'; pick('back', shuffled); draw() } }
   const REELS = () => data.starts.map(f => ['film:' + f, 'Film: ' + f])
-  const STARTS = ['line', 'rain', 'stars', 'embers', 'sea', 'orbit', 'sound', 'towers', 'cube', 'flip', 'core', 'pixels', 'portal', 'dial', 'snap', 'dotdeck'].map(x => [x, x[0].toUpperCase() + x.slice(1)])
+  const STARTS = ['line', 'rain', 'stars', 'embers', 'sea', 'orbit', 'sound', 'towers', 'cube', 'flip', 'core', 'pixels', 'portal', 'dial', 'snap'].map(x => [x, x[0].toUpperCase() + x.slice(1)])
   // Shows them all, here and on the phone, one after another.
   let touring = false
   async function showAll() {

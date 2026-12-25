@@ -437,7 +437,7 @@
     try {
       if ((starts === 'off' && !show) || still.matches || document.hidden) return
       // One of your own films, that falls apart into the page when it ends.
-      const mineFilms = startFilms.map(f => 'film:' + f), any = [...'line rain stars embers sea orbit sound towers cube flip core pixels portal dial snap dotdeck'.split(' '), ...mineFilms].filter(k => k !== localStorage.start), pickFrom = l => l[Math.floor(Math.random() * l.length)]
+      const mineFilms = startFilms.map(f => 'film:' + f), any = [...'line rain stars embers sea orbit sound towers cube flip core pixels portal dial snap'.split(' '), ...mineFilms].filter(k => k !== localStorage.start), pickFrom = l => l[Math.floor(Math.random() * l.length)]
       const want = show && show !== true ? show : starts || pickFrom(any), film = want === 'film' ? pickFrom(any.filter(k => mineFilms.includes(k))) || mineFilms[0] : mineFilms.includes(want) && want
       if (film) {
         const { default: start } = await import(base + '/lib/start.js'); let grains, looked
