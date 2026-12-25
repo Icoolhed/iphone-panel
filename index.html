@@ -63,7 +63,7 @@
   #rest { position: fixed; inset: 0; z-index: 5; display: none; } .rest #rest { display: block; } #rest time { position: absolute; font: 500 34px/1 var(--font); font-variant-numeric: tabular-nums; color: #4a4a4a; transition: opacity 1.5s; }
   #where { position: fixed; top: 9px; left: 0; right: 0; height: 16px; font-size: 12px; color: var(--dim);
     text-transform: capitalize; pointer-events: none; opacity: 0; transition: opacity .8s; }
-  .reel { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; z-index: 6; transition: opacity .45s; } .reel.gone { opacity: 0; pointer-events: none; }
+  .reel { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; z-index: 6; transition: opacity .45s; } .reel.slow { transition: opacity 1.1s ease-in-out; } .reel.gone { opacity: 0; pointer-events: none; }
   #named { position: fixed; left: 0; right: 0; bottom: 12px; z-index: 7; text-align: center; font-size: 13px; color: #fff; text-shadow: 0 0 6px #000; text-transform: capitalize; pointer-events: none; }
   #where.show { opacity: 1; transition-duration: .2s; }
   #dots, #skinname { position: absolute; top: 0; left: 50%; transform: translateX(-50%); transition: opacity .25s; }
@@ -377,14 +377,16 @@
   // The computer or the panel has started: the page comes out of the start animation, the same page and skin as last time.
   let starts = '', beginning, catchField, startFilms = [], restFilms = [], restFilm = ''
   // Plays a film of your own over everything. Gives it back when it has ended or was tapped, or nothing if the phone will not play it.
-  async function reel(kind, name, { speed = 1, soon, on } = {}) {
+  async function reel(kind, name, { speed = 1, soon, on, early = 0 } = {}) {
     const v = document.createElement('video'); v.className = 'reel'; v.muted = v.playsInline = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.preload = 'auto'; v.src = `${base}/${kind}/${encodeURIComponent(name)}`; document.body.append(v)
     const wait = (ms, ...events) => new Promise(r => { for (const e of events) v.addEventListener(e, () => r(e), { once: true }); setTimeout(r, ms, 'late') })
     v.playbackRate = v.defaultPlaybackRate = speed
     const begun = wait(5000, 'playing', 'error'); v.play().catch(() => v.dispatchEvent(new Event('error')))
     if (await begun !== 'playing') { v.remove(); return }
     on?.(v); if (soon) v.addEventListener('timeupdate', function f() { if (v.duration - v.currentTime < 1.2) { v.removeEventListener('timeupdate', f); soon() } })
-    await wait((v.duration || 12) / speed * 1000 + 4000, 'ended', 'pointerdown', 'error', 'stop'); v.pause()
+    // early: it goes on playing while it fades, so nothing stands still.
+    const near = early && new Promise(r => { const look = () => { if (v.ended || v.duration - v.currentTime < early * speed) r(); else if (v.isConnected) requestAnimationFrame(look) }; look() })
+    await Promise.race([near, wait((v.duration || 12) / speed * 1000 + 4000, 'ended', 'pointerdown', 'error', 'stop')].filter(Boolean)); if (!early) v.pause()
     return v
   }
   // What the page looks like now, for the grains that become it: the picture behind it, and its large figures.
@@ -439,9 +441,9 @@
       const want = show && show !== true ? show : starts || pickFrom(any), film = want === 'film' ? pickFrom(any.filter(k => mineFilms.includes(k))) || mineFilms[0] : mineFilms.includes(want) && want
       if (film) {
         const { default: start } = await import(base + '/lib/start.js'); let grains, looked
-        const v = await reel('starts', film.slice(5), { speed, on: v => { grains = start({ film: v, text: '0', font: 'sans-serif', weight: 600, line: '#fff', color: '#fff', behind: () => seenNow(built[page]) }) }, soon: () => looked ||= grains.ready?.() })
+        const v = await reel('starts', film.slice(5), { speed, early: .4, on: v => { grains = start({ film: v, speed: .85, text: '0', font: 'sans-serif', weight: 600, line: '#fff', color: '#fff', behind: () => seenNow(built[page]) }) }, soon: () => looked ||= grains.ready?.() })
         if (v) {
-          localStorage.start = film; await Promise.race([looked ||= grains.ready?.(), new Promise(r => setTimeout(r, 700))]); grains.go?.(); requestAnimationFrame(() => v.classList.add('gone')); setTimeout(() => v.remove(), 700)
+          localStorage.start = film; await Promise.race([looked ||= grains.ready?.(), new Promise(r => setTimeout(r, 700))]); grains.go?.(); requestAnimationFrame(() => v.classList.add('slow', 'gone')); setTimeout(() => v.remove(), 1300)
           await grains.shown; body.add('arrive'); body.remove('starting'); await grains.over; return
         }
       }
