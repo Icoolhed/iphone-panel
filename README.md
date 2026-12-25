@@ -35,7 +35,7 @@ Pull a widget in the preview to move it and pull its corner to resize it. The ar
 
 Swipe sideways to change page, and up or down in the middle of the screen to change skin. The phone remembers both, and the builder always shows the same page, skin and background as the phone: change one and the other follows (`lib/look.js`).
 
-A page can have a skin of its own: choose it under Colors in the builder. Swiping up or down on that page then changes only that page. The eye on a page's tab hides it on the phone, and you can still change it in the builder.
+A page can have a skin of its own: choose it under Colors in the builder. Swiping up or down on that page then changes only that page. The eye on the open page's tab hides it on the phone. Hidden pages are gathered under the others, and you can still change them there.
 
 - `pages/`: shown in the order you have pulled them to in the builder. A `.json` file is a page of widgets. Without `layout` it arranges up to 8 widgets by itself. With it, each widget has `at` (column, row, width and height on 12 columns and 6 rows) and may have `look`, `color`, `align`, `font`, `digits` (other number signs, such as `han`), `sep` (between the numbers of a clock) and `move` (the animation). A `.js` file is a page written in code.
 - `widgets/`: one JSON file each, with `label`, `icon` (an SVG path on a `box` x `box` grid) and one of `open`, `key`, `do`, `minutes` or `show`.
@@ -70,6 +70,15 @@ The moon's surface is NASA's map from the [CGI Moon Kit](https://svs.gsfc.nasa.g
 ## Sound
 
 The player shows and steers music programs only. Under Settings it can be the browser instead, or whatever played last. Play opens Spotify if no music program is open. The sound waves listen to the device Spotify plays on, and otherwise to the one that plays, or to a Sonar channel you choose.
+
+The Today page has the next event, things to do, what is up or down, and a Bambu Lab printer (`life.mjs`):
+
+- The calendar needs a link in iCalendar form, such as the public link of an iCloud calendar. Click Next in the builder and paste it.
+- The list of things to do is written in the builder and ticked off on the phone.
+- Services takes one name and address on each line: `host:port` or a web address.
+- The printer is found by itself on the same network. It needs the access code on its screen, and is only read.
+
+The link and the code are kept in `private.json`, which is not in the repository.
 
 Mute silences every device that plays, since programs like SteelSeries Sonar give each kind of sound a device of its own. The mixer, ChatMix and the single channels need Sonar in its classic mode, not streamer mode. Pull a channel up or down, or tap it to mute. ChatMix is pulled by its knob, and a tap sets it back to the middle. Sonar's interface is not a public one, so an update can break this part.
 

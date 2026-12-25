@@ -28,3 +28,9 @@ pictures/
 claude-limit.json
 claude-cache.json
 claude-cache.json.new
+
+# The calendar's link, the printer's code, and your things to do
+private.json
+private.json.new
+todo.json
+todo.json.new

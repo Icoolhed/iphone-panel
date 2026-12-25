@@ -10,6 +10,7 @@ import github from './github.mjs'
 import weather from './weather.mjs'
 import playstation from './psn.mjs'
 import claude from './claude.mjs'
+import life from './life.mjs'
 import * as sonar from './sonar.mjs'
 import { execFile, spawn, spawnSync } from 'node:child_process'
 import net from 'node:net'
@@ -144,6 +145,9 @@ setInterval(async () => {
 
 // Claude's week is reckoned while a page shows it.
 claude(dir, () => Date.now() - lastSeen < 10000 && shown().some(w => /^claude/.test(w.show)), x => { state.claude = x })
+
+// The next event, things to do, what is up, and the printer.
+const day = life(dir, state, () => shown(), () => Date.now() - lastSeen < 10000)
 
 // Hands over to a fresh copy of itself, but only if the new code can be read.
 // Disks and the weather are only read for the widgets that show them.
@@ -397,6 +401,7 @@ function panel(req, res, preview, what, arg, to, ...more) {
   if (req.method === 'POST' && what === 'do' && commands.has(arg)) { act(arg); return send(res, 204, 'text/plain') }
   if (req.method === 'POST' && what === 'level' && /^(100|\d{1,2})$/.test(arg)) { act('level ' + arg); return send(res, 204, 'text/plain') }
   if (req.method === 'POST' && what === 'mix' && sonar.CHANNELS.includes(arg) && /^(100|\d{1,2}|on|off)$/.test(to) || (what === 'mix' && req.method === 'POST' && arg === 'chatMix' && /^-?(100|\d{1,2})$/.test(to))) { mixTo(arg, to); return send(res, 204, 'text/plain') }
+  if (req.method === 'POST' && what === 'todo' && day.turn(arg)) return send(res, 200, 'application/json', JSON.stringify(state.todo))
   if (req.method === 'POST' && what === 'widget' && press(arg)) return send(res, 204, 'text/plain')
   send(res, 404, 'text/plain', 'Not found')
 }

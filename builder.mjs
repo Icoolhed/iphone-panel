@@ -1,5 +1,6 @@
 // The builder's side of the server: reads and writes the panel's files.
 // Only this computer can reach it, because a widget can open any program.
+import { load, store, todos } from './life.mjs'
 import fs from 'node:fs'
 import { execFile } from 'node:child_process'
 import path from 'node:path'
@@ -102,6 +103,18 @@ export function builder(dir, projects, restart, renamed) {
     while (end <= at) end += 6048e5
     write('.', 'claude-limit.json', { percent: p, at: new Date(at).toISOString(), resets: new Date(end).toISOString() })
   }
+  // The calendar's link and the printer's code. The builder is only told whether they are there.
+  actions.private = (_, given) => {
+    const now = load(dir, 'private.json', {})
+    for (const k of ['calendar', 'printer']) if (given[k] !== undefined) {
+      const x = String(given[k]).trim()
+      if (x && k === 'calendar' && !x.split(/\s+/).every(l => /^(webcal|https):\/\/[^\s/]+\/\S+$/i.test(l))) throw new Error('A calendar link starts with webcal:// or https://')
+      if (x && k === 'printer' && !/^[\w-]{4,32}$/.test(x)) throw new Error('The access code is the short code on the screen of the printer')
+      if (x) now[k] = x; else delete now[k]
+    }
+    store(dir, 'private.json', now)
+  }
+  actions.todo = (_, lines) => { if (!Array.isArray(lines)) throw new Error('bad list'); todos(dir).write(lines) }
   actions.project = (name, show) => projects.set(name, show)
   const remove = {
     picture(name) { if (PICTURE.test(name)) fs.rmSync(at('pictures', name), { force: true }) },
@@ -159,7 +172,7 @@ export function builder(dir, projects, restart, renamed) {
   const all = () => ({
     undo: undone.length, presets: Object.values(json('presets.json')), originals: Object.keys(json('originals.json').pages || {}),
     old: code(dir) !== started, pictures: pictures(dir), films: (fs.existsSync(at('films')) ? list('films', '.mp4') : []).map(f => f.replace(/\.mp4$/, '')),
-    projects: projects.all(), claude: json('claude-limit.json'),
+    projects: projects.all(), claude: json('claude-limit.json'), todo: todos(dir).all().map(t => t.text), private: Object.fromEntries(Object.entries(load(dir, 'private.json', {})).map(([k, v]) => [k, !!v])),
     settings: json('settings.json'), saved: saved(), fonts: fonts(dir),
     languages: list('languages', '.json').map(f => ({ ...json('languages', f), code: f.slice(0, -5) })),
     pages: arranged(dir, projects).map(file => file.project ? { file: file.file, title: file.title, project: file.project } : file.endsWith('.js') ? { file, title: file.replace(/^\d+-|\.js$/g, '') } : { ...json('pages', file), file }),

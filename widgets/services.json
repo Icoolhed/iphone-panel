@@ -1,0 +1,5 @@
+{
+  "label": "Services",
+  "show": "up",
+  "with": "Internet 1.1.1.1:443\nGitHub https://github.com"
+}
