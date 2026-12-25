@@ -1,0 +1,13 @@
+{
+  "title": "Media",
+  "widgets": [
+    "previous",
+    "play",
+    "next",
+    "now-playing",
+    "volume-down",
+    "volume-up",
+    "01-mute",
+    "05-spotify"
+  ]
+}

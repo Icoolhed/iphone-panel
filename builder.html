@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel builder</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #0e0e0f; color: #e8e8e8; font: 14px/1.3 "Segoe UI", system-ui, sans-serif; padding: 16px 24px 32px; }
+  #app { max-width: 1000px; margin: 0 auto; }
+  button, input, select { font: inherit; color: inherit; background: #1b1b1d; border: 1px solid #333; border-radius: 6px; padding: 6px 10px; }
+  button { cursor: pointer; } button:hover { border-color: #666; }
+  input[type=color] { padding: 2px; width: 48px; height: 32px; }
+  :focus-visible { outline: 2px solid #e8e8e8; outline-offset: 1px; }
+  nav { display: flex; gap: 4px; margin-bottom: 14px; }
+  nav button { background: none; border-color: transparent; color: #999; }
+  .on, nav button.on { color: #fff; border-color: #b01522; background: #1b1b1d; }
+  .screen { position: relative; width: 100%; max-width: 632px; aspect-ratio: 844 / 390; margin: 0 auto 18px; border: 1px solid #333; border-radius: 14px; overflow: hidden; background: #000; }
+  iframe { position: absolute; top: 0; left: 0; width: 844px; height: 390px; border: 0; transform-origin: 0 0; }
+  .cols { display: grid; grid-template-columns: 190px 1fr 260px; gap: 20px; align-items: start; }
+  .list { display: grid; gap: 4px; }
+  .line { display: flex; gap: 4px; } .line > :first-child { flex: 1; min-width: 0; text-align: left; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .tile { height: 86px; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 4px; min-width: 0; }
+  .tile svg { width: 26px; height: 26px; }
+  .field { display: grid; gap: 4px; margin-bottom: 10px; color: #999; } .field > * { color: #e8e8e8; min-width: 0; }
+  .icons { display: flex; flex-wrap: wrap; gap: 4px; max-height: 150px; overflow: auto; }
+  .icons button { padding: 6px; display: grid; } .icons svg { width: 20px; height: 20px; }
+  svg { fill: currentColor; }
+  h2 { font-size: 13px; font-weight: 600; margin: 18px 0 8px; }
+  #error { color: #ff6a5f; min-height: 1.3em; }
+  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+</style>
+<div id="app">
+  <nav></nav>
+  <div class="screen"><iframe title="Preview"></iframe></div>
+  <main></main>
+  <p id="error"></p>
+</div>
+<script>
+  // Every change is saved at once; the phone and the preview reload by themselves.
+  const $ = s => document.querySelector(s)
+  let data, tab = 'Pages', page = 0, picked = '', skin = 0, shown = ''
+
+  function el(tag, props = {}, ...kids) {
+    const e = Object.assign(document.createElement(tag), props)
+    e.append(...kids.filter(k => k !== null && k !== false && k !== undefined))
+    return e
+  }
+  const button = (text, onclick, props) => el('button', { type: 'button', textContent: text, onclick, ...props })
+  const field = (name, control) => el('label', { className: 'field' }, name, control)
+  const select = (value, options, onchange) => {
+    const s = el('select', {}, ...options.map(([v, t]) => el('option', { value: v, textContent: t })))
+    s.value = value; s.onchange = () => onchange(s.value)
+    return s
+  }
+  const input = (value, onchange, props) => el('input', { value, onchange: e => onchange(e.target.value), ...props })
+  function icon(d, box = 24) {
+    const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path')
+    svg.setAttribute('viewBox', `0 0 ${box} ${box}`); p.setAttribute('d', d || ''); svg.append(p)
+    return svg
+  }
+  const bare = file => file.replace(/\.(json|js)$/, '')
+  // A free file name made from a label.
+  function free(label, taken) {
+    const base = label.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'new'
+    let name = base, n = 2
+    while (taken.includes(name)) name = `${base}-${n++}`
+    return name
+  }
+
+  async function send(body) {
+    const r = await fetch('/builder/api', { method: 'POST', body: JSON.stringify(body) }).catch(e => e)
+    $('#error').textContent = r.ok ? '' : 'Not saved. Is the server running?'
+    if (r.ok) data = await r.json()
+    draw()
+  }
+  const save = (kind, name, value) => send({ op: 'save', kind, name, data: value })
+
+  function preview() {
+    const hash = `page=${encodeURIComponent(data.pages[page]?.file)}&skin=${encodeURIComponent((data.skins[skin]?.name || '') + '.css')}`
+    if (hash !== shown) { shown = hash; $('iframe').src = `/builder/preview?${Date.now()}#${hash}` }
+  }
+  function fit() { $('iframe').style.transform = `scale(${$('.screen').clientWidth / 844})` }
+
+  function pagesTab() {
+    page = Math.min(page, data.pages.length - 1)
+    const p = data.pages[page], custom = p.file.endsWith('.js')
+    const move = step => {
+      const files = data.pages.map(x => x.file), to = page + step
+      if (to < 0 || to >= files.length) return
+      ;[files[page], files[to]] = [files[to], files[page]]; page = to
+      send({ op: 'order', data: files })
+    }
+    const list = el('div', { className: 'list' },
+      ...data.pages.map((x, i) => button(x.title, () => { page = i; picked = ''; draw() }, { className: i === page ? 'on' : '' })),
+      el('div', { className: 'line' }, button('New page', () => {
+        const n = String(data.pages.length + 1).padStart(2, '0')
+        page = data.pages.length
+        save('page', free(`${n}-page`, data.pages.map(x => bare(x.file))), { title: 'New page', widgets: [] })
+      }), button('↑', () => move(-1), { ariaLabel: 'Move page up' }), button('↓', () => move(1), { ariaLabel: 'Move page down' })))
+    if (custom) return [list, el('div'), el('div')]
+
+    const change = (changes) => save('page', bare(p.file), { title: p.title, widgets: p.widgets, ...changes })
+    const tiles = p.widgets.map((name, i) => {
+      const w = data.widgets.find(x => x.name === name) || { label: name }
+      const t = el('button', { type: 'button', className: 'tile' + (name === picked ? ' on' : ''), draggable: true,
+        onclick: () => { picked = name; draw() } }, w.icon ? icon(w.icon, w.box) : null, w.label)
+      if (w.icon) t.firstChild.style.color = w.color
+      t.ondragstart = e => e.dataTransfer.setData('text', i)
+      t.ondragover = e => e.preventDefault()
+      t.ondrop = e => {
+        e.preventDefault()
+        const widgets = [...p.widgets], [moved] = widgets.splice(Number(e.dataTransfer.getData('text')), 1)
+        widgets.splice(i, 0, moved); change({ widgets })
+      }
+      return t
+    })
+    const rest = data.widgets.filter(w => !p.widgets.includes(w.name))
+    const full = p.widgets.length >= 8
+    const middle = el('div', {},
+      el('div', { className: 'grid' }, ...tiles),
+      el('h2', { textContent: full ? 'Page is full (8)' : 'Add to page' }),
+      el('div', { className: 'icons' }, ...(full ? [] : rest.map(w => button(w.label, () => { picked = w.name; change({ widgets: [...p.widgets, w.name] }) }))),
+        button('New widget', () => {
+          const name = free('widget', data.widgets.map(w => w.name))
+          picked = name
+          save('widget', name, { label: 'New widget', color: '#636366', ...first(), open: 'https://' })
+            .then(() => full || change({ widgets: [...p.widgets, name] }))
+        })),
+      el('h2', { textContent: 'Page' }),
+      el('div', { className: 'line' }, input(p.title, title => change({ title }), { ariaLabel: 'Page name' }),
+        button('Delete page', () => confirm(`Delete the page ${p.title}?`) && send({ op: 'delete', kind: 'page', name: bare(p.file) }))))
+    return [list, middle, editor(p, change)]
+  }
+  const first = () => { const i = Object.values(data.icons)[0]; return { icon: i.d, box: i.box } }
+
+  function editor(p, change) {
+    const w = data.widgets.find(x => x.name === picked)
+    if (!w || !p.widgets.includes(picked)) return el('div')
+    const { name, do: _do, key, open, minutes, show, ...look } = w
+    const type = ['do', 'key', 'open', 'minutes', 'show'].find(k => w[k] !== undefined) || 'open'
+    const update = changes => save('widget', name, { ...w, ...changes })
+    const retype = (t, v) => save('widget', name, { ...look, [t]: v })
+    const start = { do: 'mute', key: 'win+d', open: 'https://', minutes: 5, show: 'clock' }
+    const value = type === 'do' ? select(w.do, [['mute', 'Mute'], ['mic', 'Mute mic'], ['play', 'Play / pause'], ['next', 'Next'], ['prev', 'Previous'], ['volup', 'Volume up'], ['voldown', 'Volume down'], ['lock', 'Lock PC']], v => update({ do: v }))
+      : type === 'show' ? select(w.show, [['clock', 'Time'], ['date', 'Date'], ['cpu', 'Processor'], ['gpu', 'Graphics'], ['ram', 'Memory'], ['song', 'Now playing']], v => update({ show: v }))
+      : type === 'minutes' ? input(w.minutes, v => update({ minutes: Math.max(1, Number(v) || 1) }), { type: 'number', min: 1 })
+      : input(w[type], v => update({ [type]: v }))
+    const icons = el('div', { className: 'icons' }, ...Object.entries(data.icons).map(([n, i]) =>
+      el('button', { type: 'button', title: n, ariaLabel: n, className: i.d === w.icon ? 'on' : '', onclick: () => update({ icon: i.d, box: i.box }) }, icon(i.d, i.box))))
+    return el('div', {},
+      field('Name', input(w.label, label => update({ label }))),
+      field('Does', select(type, [['open', 'Opens'], ['key', 'Presses keys'], ['do', 'Controls'], ['minutes', 'Timer (minutes)'], ['show', 'Shows']], t => retype(t, start[t]))),
+      field('Value', value),
+      type !== 'show' && field('Color', input(w.color || '#636366', color => update({ color }), { type: 'color' })),
+      type !== 'show' && field('Icon', icons),
+      el('div', { className: 'line' },
+        button('Remove', () => change({ widgets: p.widgets.filter(x => x !== name) })),
+        button('Delete', () => confirm(`Delete the widget ${w.label} from every page?`) && send({ op: 'delete', kind: 'widget', name }))))
+  }
+
+  function skinsTab() {
+    skin = Math.min(skin, data.skins.length - 1)
+    const s = data.skins[skin]
+    const colors = [['bg', 'Background'], ['text', 'Text'], ['dim', 'Quiet text'], ['tile', 'Tiles'], ['track', 'Bars'], ['line', 'Line'], ['hot', 'Warning']]
+    const list = el('div', { className: 'list' },
+      ...data.skins.map((x, i) => button(x.name.replace(/^\d+-/, ''), () => { skin = i; draw() }, { className: i === skin ? 'on' : '' })),
+      button('Copy skin', () => {
+        const name = free(`${String(data.skins.length + 1).padStart(2, '0')}-${s.name.replace(/^\d+-/, '')}-copy`, data.skins.map(x => x.name))
+        skin = data.skins.length; save('skin', name, s.css)
+      }))
+    const fields = el('div', { className: 'grid' }, ...colors.map(([key, name]) => {
+      const at = new RegExp(`(--${key}:\\s*)(#[0-9a-fA-F]+)`), found = s.css.match(at)?.[2] || '#000000'
+      const long = found.length === 4 ? '#' + [...found.slice(1)].map(c => c + c).join('') : found
+      return field(name, input(long, v => save('skin', s.name, s.css.replace(at, (_, a) => a + v)), { type: 'color' }))
+    }))
+    return [list, fields, el('div', {}, button('Delete skin', () => confirm(`Delete the skin ${s.name}?`) && send({ op: 'delete', kind: 'skin', name: s.name })))]
+  }
+
+  function settingsTab() {
+    const { settings } = data, set = changes => { shown = ''; save('settings', 'settings', { ...settings, ...changes }) }
+    return [el('div'), el('div', {},
+      field('Language', select(settings.language, [['en', 'English'], ['sv', 'Svenska']], language => set({ language }))),
+      field('Font', select(settings.font, [['', 'From the skin'], ['system', 'System'], ['rounded', 'Rounded'], ['serif', 'Serif'], ['mono', 'Monospace']], font => set({ font })))), el('div')]
+  }
+
+  function draw() {
+    $('nav').replaceChildren(...['Pages', 'Skins', 'Settings'].map(t => button(t, () => { tab = t; draw() }, { className: t === tab ? 'on' : '' })))
+    const columns = { Pages: pagesTab, Skins: skinsTab, Settings: settingsTab }[tab]()
+    $('main').replaceChildren(el('div', { className: 'cols' }, ...columns))
+    preview(); fit()
+  }
+  addEventListener('resize', fit)
+  fetch('/builder/api').then(r => r.json()).then(d => { data = d; draw() })
+</script>
+</html>

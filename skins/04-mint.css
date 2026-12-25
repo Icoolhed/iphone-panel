@@ -1,0 +1,5 @@
+:root {
+  --bg: #000; --text: #c9ffe4; --dim: #5c9c7d; --track: #0f261b; --press: #153425; --tile: #09150f;
+  --line: #1f8a5b; --hot: #ff5a3c; --hot-text: #ff7a60;
+  --font: -apple-system, "Segoe UI", sans-serif;
+}

@@ -3,7 +3,8 @@ import http from 'node:http'
 import os from 'node:os'
 import fs from 'node:fs'
 import path from 'node:path'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, createHash } from 'node:crypto'
+import { local, builder as makeBuilder } from './builder.mjs'
 import { execFile, spawn } from 'node:child_process'
 import readline from 'node:readline'
 import { fileURLToPath } from 'node:url'
@@ -71,39 +72,56 @@ setInterval(() => {
   readCpu(); readGpu(); helper.stdin.write('now\n')
 }, 1500)
 
-// Read on every request, so a new file shows up without a restart.
-const folders = { pages: ['.js', 'text/javascript'], skins: ['.css', 'text/css'] }
-const list = folder => fs.readdirSync(path.join(dir, folder)).filter(f => f.endsWith(folders[folder][0])).sort()
+const builder = makeBuilder(path.dirname(fileURLToPath(import.meta.url)))
+
+// Everything the panel shows is read from these files on every request, so changes show up by themselves.
+const at = (...p) => path.join(dir, ...p)
+const read = (...p) => fs.readFileSync(at(...p), 'utf8').replace(/^\uFEFF/, '')
+const list = (folder, ...ext) => fs.readdirSync(at(folder)).filter(f => ext.includes(path.extname(f))).sort()
+function json(file, broken) { try { return JSON.parse(read(file)) } catch { return broken } }
+function config() {
+  return {
+    settings: json('settings.json', { language: 'en', font: '' }),
+    pages: list('pages', '.js', '.json').map(file => file.endsWith('.js') ? { file, title: file.replace(/^\d+-|\.js$/g, '') }
+      : { title: 'Broken: ' + file, widgets: [], ...json('pages/' + file, {}), file }),
+    skins: list('skins', '.css').map(file => ({ file, css: read('skins', file) })),
+    widgets: list('widgets', '.json').map(f => ({ label: 'Error in ' + f, ...json('widgets/' + f), name: f.slice(0, -5) })),
+  }
+}
+const version = () => createHash('sha1').update(JSON.stringify(config())).digest('hex')
 
 // A widget is a JSON file. The phone only sends its name, so it can only run what is on disk.
-function widgets() {
-  return fs.readdirSync(path.join(dir, 'widgets')).filter(f => f.endsWith('.json')).sort().map(f => {
-    const name = f.slice(0, -5)
-    try { return { ...JSON.parse(fs.readFileSync(path.join(dir, 'widgets', f), 'utf8').replace(/^\uFEFF/, '')), name } }
-    catch { return { name, label: 'Error in ' + f } }
-  })
-}
 function press(name) {
-  const w = widgets().find(w => encodeURIComponent(w.name) === name)
+  const w = config().widgets.find(w => encodeURIComponent(w.name) === name)
   const line = !w ? '' : w.do ? w.do : w.key ? 'key ' + w.key : w.open ? 'open ' + w.open : ''
   if (line) helper.stdin.write(String(line).replace(/[\r\n]/g, '') + '\nnow\n')
   return !!line
 }
 
 const commands = new Set(['play', 'next', 'prev', 'volup', 'voldown', 'mute'])
-http.createServer((req, res) => {
-  const [, k, key, what, arg] = new URL(req.url, 'http://x').pathname.split('/')
-  const send = (code, type, body) => { res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' }); res.end(body) }
-  if (k !== 'k' || key !== KEY) return send(404, 'text/plain', 'Not found')
-  if (!what && req.method === 'GET') return send(200, 'text/html; charset=utf-8', fs.readFileSync(path.join(dir, 'index.html')))
-  if (what === 'stats' && req.method === 'GET') { lastSeen = Date.now(); return send(200, 'application/json', JSON.stringify({ ...state, pages: list('pages'), skins: list('skins'), widgets: widgets() })) }
-  if (what === 'do' && req.method === 'POST' && commands.has(arg)) { helper.stdin.write(arg + '\nnow\n'); return send(204, 'text/plain') }
-  if (what === 'widget' && req.method === 'POST' && press(arg)) return send(204, 'text/plain')
-  if (Object.hasOwn(folders, what) && req.method === 'GET') {
-    const file = list(what).find(f => encodeURIComponent(f) === arg)
-    if (file) return send(200, folders[what][1] + '; charset=utf-8', fs.readFileSync(path.join(dir, what, file)))
+const send = (res, code, type, body) => { res.writeHead(code, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'SAMEORIGIN' }); res.end(body) }
+
+// The panel itself, for the phone and for the builder's preview. A preview presses nothing.
+function panel(req, res, preview, what, arg) {
+  if (req.method === 'GET') {
+    if (!what) return send(res, 200, 'text/html', read('index.html'))
+    if (what === 'stats') { lastSeen = Date.now(); return send(res, 200, 'application/json', JSON.stringify({ ...state, version: version() })) }
+    if (what === 'config') return send(res, 200, 'application/json', JSON.stringify(config()))
+    if (what === 'lib' && arg === 'buttons.js') return send(res, 200, 'text/javascript', read('lib', arg))
+    const file = what === 'pages' && list('pages', '.js').find(f => encodeURIComponent(f) === arg)
+    if (file) return send(res, 200, 'text/javascript', read('pages', file))
   }
-  send(404, 'text/plain', 'Not found')
+  if (req.method === 'POST' && preview) return send(res, 204, 'text/plain')
+  if (req.method === 'POST' && what === 'do' && commands.has(arg)) { helper.stdin.write(arg + '\nnow\n'); return send(res, 204, 'text/plain') }
+  if (req.method === 'POST' && what === 'widget' && press(arg)) return send(res, 204, 'text/plain')
+  send(res, 404, 'text/plain', 'Not found')
+}
+
+http.createServer((req, res) => {
+  const [, first, second, ...rest] = new URL(req.url, 'http://x').pathname.split('/')
+  if (first === 'k' && second === KEY) return panel(req, res, false, ...rest)
+  if (first === 'builder' && local(req)) return second === 'preview' ? panel(req, res, true, ...rest) : builder(req, res, second)
+  send(res, 404, 'text/plain', 'Not found')
 }).listen(PORT, HOST, () => {
   const ip = Object.entries(os.networkInterfaces()).flatMap(([n, a]) => a.map(x => ({ n, ...x })))
     .filter(a => a.family === 'IPv4' && !a.internal && !/vEthernet|VirtualBox|Ethernet 2/.test(a.n))

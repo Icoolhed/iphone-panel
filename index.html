@@ -32,9 +32,18 @@
 <div id="where"><div id="dots"></div><span id="skinname"></span></div>
 <script>
   const $ = id => document.getElementById(id), base = location.pathname.replace(/\/$/, '')
-  // Pages and skins are the files in pages/ and skins/. A new or removed file reloads the panel.
-  let lastOk = Date.now(), files, updates = []
-  let names = [], skins = [], skin = 0, page = 0, hide
+  // Pages, widgets and skins are files on the computer. Any change there reloads the panel.
+  let lastOk = Date.now(), version, updates = []
+  // The builder's preview asks for a page and a skin in the address, and saves nothing.
+  const asked = new URLSearchParams(location.hash.slice(1)), saved = key => asked.get(key) ?? localStorage[key]
+  const remember = (key, value) => { if (!asked.has(key)) localStorage[key] = value }
+  const words = {
+    en: { locale: 'en-GB', graphics: 'Graphics', processor: 'Processor', memory: 'Memory', of: 'of', nothing: 'Nothing playing' },
+    sv: { locale: 'sv-SE', graphics: 'Grafikkort', processor: 'Processor', memory: 'Minne', of: 'av', nothing: 'Inget spelas' },
+  }
+  const fonts = { system: '-apple-system, "Segoe UI", sans-serif', rounded: 'ui-rounded, "SF Pro Rounded", sans-serif',
+    serif: 'ui-serif, Georgia, serif', mono: 'ui-monospace, Menlo, Consolas, monospace' }
+  let names = [], skins = [], sheets = [], skin = 0, page = 0, hide
   // Shows which page and skin you are on, and fades away when you stop touching.
   const short = f => f.replace(/^\d+-|\.\w+$/g, '')
   // at is the page, or somewhere between two pages while the finger is pulling.
@@ -55,18 +64,54 @@
     page = Math.max(0, Math.min(names.length - 1, i))
     place()
   }
+  function wear(i) {
+    skin = (i + skins.length) % skins.length
+    $('skin').textContent = sheets[skin]
+  }
   // The old skin leaves the way the finger went, and the new one comes in from the other side.
   function change(step, dir) {
     const track = $('track')
     place(0, 40 * dir); track.style.opacity = 0
     setTimeout(() => {
       wear(skin + step)
-      localStorage.skin = skins[skin]
+      remember('skin', skins[skin])
       where('y')
       track.classList.add('drag'); place(0, -40 * dir); track.style.opacity = 0
       track.offsetHeight
       track.classList.remove('drag'); place()
     }, 220)
+  }
+  async function setup() {
+    const config = await (await fetch(base + '/config')).json()
+    const t = words[config.settings.language] || words.en, ctx = { t, locale: t.locale }
+    document.documentElement.lang = config.settings.language
+    if (fonts[config.settings.font]) document.documentElement.style.setProperty('--font', fonts[config.settings.font])
+    names = config.pages.map(p => p.file)
+    skins = config.skins.map(s => s.file); sheets = config.skins.map(s => s.css)
+    wear(Math.max(0, skins.indexOf(saved('skin'))))
+    for (const p of config.pages) {
+      const root = $('track').appendChild(document.createElement('div'))
+      root.className = 'page'
+      const url = p.widgets ? `${base}/lib/buttons.js` : `${base}/pages/${encodeURIComponent(p.file)}`
+      const widgets = p.widgets?.map(n => config.widgets.find(w => w.name === n)).filter(Boolean)
+      try { updates.push((await import(url)).default(root, { ...p, widgets }, ctx)) }
+      catch (e) { root.textContent = p.file + ': ' + e.message }
+    }
+    turn(Math.max(0, names.indexOf(saved('page'))))
+  }
+  async function load() {
+    try {
+      const r = await fetch(base + '/stats', { signal: AbortSignal.timeout(4000) })
+      if (!r.ok) throw 0
+      const s = await r.json()
+      lastOk = Date.now()
+      if (!version) { await setup(); version = s.version }
+      else if (version !== s.version) return location.reload()
+      for (const update of updates) try { update?.(s) } catch {}
+    } catch {}
+    // The screen goes black when the computer is off, which spares the OLED.
+    document.body.classList.toggle('off', Date.now() - lastOk > 15000)
+    setTimeout(load, 1500)
   }
   // Swipes follow the finger, like on the iPhone: drag back to cancel, flick to go on, catch it mid-flight.
   // They only start away from the bottom edge, which has the iPhone's own gesture.
@@ -119,7 +164,7 @@
     const size = axis === 'x' ? innerWidth : innerHeight
     const far = Math.abs(speed) > .3 ? Math.sign(speed) === Math.sign(last.d) : Math.abs(last.d) > size * (axis === 'x' ? .4 : .25)
     const step = e.type === 'pointerup' && far ? -Math.sign(last.d) : 0
-    if (axis === 'x') { turn(page + step); localStorage.page = names[page]; where('x') }
+    if (axis === 'x') { turn(page + step); remember('page', names[page]); where('x') }
     else if (step && skins.length) change(step, -step)
     else place()
   }

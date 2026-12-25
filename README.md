@@ -18,22 +18,18 @@ The address holds a key, stored in `key.txt` and made on first start. Anyone on 
 
 To start it hidden every time you sign in to Windows, run `powershell -ExecutionPolicy Bypass -File autostart.ps1`. Add `-Remove` to undo.
 
-## Pages and skins
+## Builder
 
-Swipe sideways to change page. Swipe up or down in the middle of the screen to change skin; the phone remembers the choice.
+Open http://localhost:8377/builder on the PC to change pages, widgets, skins, language and font. Changes are saved at once and the phone reloads by itself. It only answers on the PC itself.
 
-Each page is a file in `pages/` and each skin a file in `skins/`, in name order. Put a new file there and the panel reloads with it. A page is a JavaScript module like `pages/01-clock.js`, with its CSS under its own class. A skin is CSS that sets the colors in `skins/01-red.css`.
+## Pages, widgets and skins
 
-## Widgets
+Swipe sideways to change page, and up or down in the middle of the screen to change skin. The phone remembers both.
 
-Each tile on the button page is a JSON file in `widgets/`, in name order. Rename to move it, delete to remove it, copy to make a new one; the panel reloads by itself.
-
-`label` is the text, `color` the color behind the icon and `icon` an SVG path on a `box` x `box` grid (24 if left out). The icons are from [Phosphor](https://phosphoricons.com) (MIT) and [Simple Icons](https://simpleicons.org) (CC0; the logos belong to their owners). Then one of:
-
-- `"open": "steam://open/main"`: opens an address, program or file
-- `"key": "win+shift+s"`: presses a key combination
-- `"do": "mute"`: `mute`, `mic`, `lock`, `play`, `next`, `prev`, `volup` or `voldown`
-- `"minutes": 5`: a timer on the phone
+- `pages/`: in name order. A `.json` file is a page of up to 8 widgets; a `.js` file like `01-clock.js` is a page written in code.
+- `widgets/`: one JSON file each, with `label`, `color`, `icon` (an SVG path on a `box` x `box` grid) and one of `open`, `key`, `do`, `minutes` or `show`.
+- `skins/`: CSS with the colors.
+- `icons.json`: the icons the builder offers, from [Phosphor](https://phosphoricons.com) (MIT) and [Simple Icons](https://simpleicons.org) (CC0; the logos belong to their owners).
 
 ## Stand
 

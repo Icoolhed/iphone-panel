@@ -1,0 +1,13 @@
+{
+  "title": "System",
+  "widgets": [
+    "clock",
+    "cpu",
+    "gpu",
+    "memory",
+    "date",
+    "task-manager",
+    "one-minute",
+    "emoji"
+  ]
+}

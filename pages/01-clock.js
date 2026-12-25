@@ -40,14 +40,15 @@ const html = `
 </main>
 `
 
-export default root => {
+export default (root, page, ctx) => {
   root.innerHTML = '<style>' + css + '</style>' + html
+  for (const [id, word] of [['gpu', 'graphics'], ['cpu', 'processor'], ['ram', 'memory']]) root.querySelector(`#${id} span`).textContent = ctx.t[word]
   const $ = id => root.querySelector('#' + id)
   const cap = s => s[0].toUpperCase() + s.slice(1)
   function tick() {
     const d = new Date()
-    $('time').textContent = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-    $('date').textContent = cap(d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))
+    $('time').textContent = d.toLocaleTimeString(ctx.locale, { hour: '2-digit', minute: '2-digit' })
+    $('date').textContent = cap(d.toLocaleDateString(ctx.locale, { weekday: 'long', day: 'numeric', month: 'long' }))
   }
   function row(id, text, share, hot) {
     const r = $(id); r.querySelector('b').textContent = text
@@ -58,8 +59,8 @@ export default root => {
     const m = s.media
       if (s.gpu) row('gpu', `${s.gpu.load} %  ${s.gpu.temp}°`, s.gpu.load, s.gpu.temp >= 83); else row('gpu', '–', 0, false)
       row('cpu', s.cpu + ' %', s.cpu, s.cpu >= 90)
-      row('ram', `${s.ramUsed.toFixed(0)} of ${s.ramTotal.toFixed(0)} GB`, s.ram, s.ram >= 90)
-      $('title').textContent = m.title || 'Nothing playing'; $('artist').textContent = m.artist || ''
+      row('ram', `${s.ramUsed.toFixed(0)} ${ctx.t.of} ${s.ramTotal.toFixed(0)} GB`, s.ram, s.ram >= 90)
+      $('title').textContent = m.title || ctx.t.nothing; $('artist').textContent = m.artist || ''
       $('play').setAttribute('d', m.playing ? 'M6 4h4.500v16H6zM13.500 4H18v16h-4.500z' : 'M7 4v16l13-8z')
   }
 }

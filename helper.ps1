@@ -34,7 +34,7 @@ namespace Panel {
 function Send-Key($vk, $flags) { [Panel.Keys]::keybd_event($vk, 0, $flags, [UIntPtr]::Zero) }
 # "win+shift+s" to key codes.
 function Get-KeyCode($name) {
-  $known = @{ win = 0x5B; shift = 0x10; ctrl = 0x11; alt = 0x12; enter = 0x0D; esc = 0x1B; space = 0x20; tab = 0x09 }
+  $known = @{ win = 0x5B; shift = 0x10; ctrl = 0x11; alt = 0x12; enter = 0x0D; esc = 0x1B; space = 0x20; tab = 0x09; period = 0xBE; delete = 0x2E; home = 0x24; end = 0x23; left = 0x25; up = 0x26; right = 0x27; down = 0x28; printscreen = 0x2C }
   if ($known.ContainsKey($name)) { return $known[$name] }
   if ($name -match '^f(\d+)$') { return 0x6F + [int]$Matches[1] }
   if ($name -match '^[a-z0-9]$') { return [int][char]$name.ToUpper() }

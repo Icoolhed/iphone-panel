@@ -1,0 +1,13 @@
+{
+  "title": "Controls",
+  "widgets": [
+    "01-mute",
+    "02-mic",
+    "03-screenshot",
+    "04-timer",
+    "05-spotify",
+    "06-discord",
+    "07-steam",
+    "08-lock"
+  ]
+}
