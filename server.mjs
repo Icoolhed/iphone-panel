@@ -13,7 +13,7 @@ import claude from './claude.mjs'
 import life from './life.mjs'
 import * as sonar from './sonar.mjs'
 import makeReels from './reels.mjs'
-import { execFile, spawn, spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import net from 'node:net'
 import readline from 'node:readline'
 import { fileURLToPath } from 'node:url'
@@ -28,20 +28,21 @@ const KEY = fs.readFileSync(keyFile, 'utf8').trim()
 
 const state = { cpu: 0, ram: 0, ramUsed: 0, ramTotal: 0, gpu: null, media: { title: '', artist: '', playing: false } }
 let lastSeen = 0, art = Buffer.alloc(0)
-let before = os.cpus()
+let before = [os.cpus()]
 const projects = makeProjects(dir)
 
 function readCpu() {
-  const now = os.cpus()
+  // Read twice a second, over the last second, so the figure is quick but does not jump about.
+  const now = os.cpus(), then = before[0]
   let idle = 0, total = 0
   now.forEach((c, i) => {
     for (const k in c.times) {
-      const d = c.times[k] - before[i].times[k]
+      const d = c.times[k] - then[i].times[k]
       total += d
       if (k === 'idle') idle += d
     }
   })
-  before = now
+  before.push(now); if (before.length > 2) before.shift()
   if (total > 0) state.cpu = Math.round(100 * (1 - idle / total))
   const all = os.totalmem(), used = all - os.freemem()
   Object.assign(state, { ram: Math.round(100 * used / all), ramUsed: used / 2 ** 30, ramTotal: all / 2 ** 30 })
@@ -50,18 +51,21 @@ function readCpu() {
 // The last minute and a half, kept here so that the curves are there at once.
 function remember() { for (const [k, v] of [['cpu', state.cpu], ['gpu', state.gpu?.load], ['ram', state.ram]]) { const past = (state.past ||= {})[k] ||= []; past.push(v || 0); if (past.length > 60) past.shift() } }
 
-let gpuBusy = false
+// One nvidia-smi stays open and tells twice a second, which is lighter than starting it each time. It is closed when no panel is open.
+let gpu, gpuNext = 0
 function readGpu() {
-  if (gpuBusy) return
-  gpuBusy = true
-  execFile('nvidia-smi', ['--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total,power.draw', '--format=csv,noheader,nounits'],
-    { windowsHide: true, timeout: 4000 }, (err, out) => {
-      gpuBusy = false
-      if (err) { state.gpu = null; return }
-      const [load, temp, used, total, power] = out.split(',').map(s => Math.round(Number(s)))
-      state.gpu = Number.isFinite(load) ? { load, temp, used: used / 1024, total: total / 1024, power } : null
-    })
+  if (gpu || Date.now() < gpuNext) return
+  const own = gpu = spawn('nvidia-smi', ['--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total,power.draw', '--format=csv,noheader,nounits', '-lms', '500'], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
+  readline.createInterface({ input: own.stdout }).on('line', line => {
+    if (gpu !== own) return
+    const [load, temp, used, total, power] = line.split(',').map(s => Math.round(Number(s)))
+    state.gpu = Number.isFinite(load) ? { load, temp, used: used / 1024, total: total / 1024, power } : null
+  })
+  const over = () => { if (gpu === own) { gpu = null; gpuNext = Date.now() + 5000; state.gpu = null } }
+  own.on('error', over); own.on('exit', over)
 }
+function quietGpu() { const old = gpu; gpu = null; old?.kill() }
+process.on('exit', quietGpu)
 
 // Bytes since last time become bytes a second.
 let counted
@@ -116,9 +120,10 @@ function act(line) {
 
 // Reads the computer only while a panel is open.
 setInterval(() => {
-  if (Date.now() - lastSeen > 10000) return
-  tune(); readCpu(); readGpu(); remember(); helper.stdin.write('now\n')
+  if (Date.now() - lastSeen > 10000) return quietGpu()
+  tune(); remember(); helper.stdin.write('now\n')
 }, 1500)
+setInterval(() => { if (Date.now() - lastSeen < 10000) { readCpu(); readGpu() } }, 500)
 let reading = false
 setInterval(async () => {
   if (reading || Date.now() - lastSeen > 10000) return

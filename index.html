@@ -372,7 +372,7 @@
     } catch (e) { if (e) console.warn(String(e)) }
     // The screen goes black when the computer is off, which spares the OLED.
     document.body.classList.toggle('off', Date.now() - lastOk > 15000)
-    asking = false; next = setTimeout(load, again ? 0 : 1000); again = false
+    asking = false; next = setTimeout(load, again ? 0 : 500); again = false
   }
   // The computer or the panel has started: the page comes out of the start animation, the same page and skin as last time.
   let starts = '', beginning, catchField, startFilms = [], restFilms = [], restFilm = ''

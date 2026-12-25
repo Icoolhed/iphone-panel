@@ -149,17 +149,18 @@ function Read-Art($thumbnail) {
   try { $s.CopyTo($m); [Convert]::ToBase64String($m.ToArray()) } finally { $s.Dispose() }
 }
 $keys = @{ volup = 0xAF; voldown = 0xAE; play = 0xB3; next = 0xB0; prev = 0xB1 }
-# Which player to show and steer: '' is a music program, 'browser' is the others, and 'last' the one that started last.
-$player = ''; $began = @{}; $on = @{}
+# Which player to show and steer: '' is a music program, 'browser' is the others, and 'last' the one that plays, or else the one that stopped last.
+$player = ''; $began = @{}; $heard = @{}; $on = @{}
 $music = 'spotify|tidal|apple.?music|itunes|zunemusic|deezer|foobar|musicbee|winamp|aimp|amazon.?music|qobuz'
 function Test-Playing($s) { ([string]$s.GetPlaybackInfo().PlaybackStatus) -eq 'Playing' }
 function Get-Player {
   $all = @($mgr.GetSessions())
-  foreach ($s in $all) { $id = $s.SourceAppUserModelId; $now = Test-Playing $s; if ($now -and -not $on[$id]) { $began[$id] = [DateTime]::Now }; $on[$id] = $now }
+  foreach ($s in $all) { $id = $s.SourceAppUserModelId; $now = Test-Playing $s; if ($now -and -not $on[$id]) { $began[$id] = [DateTime]::Now }; if ($now) { $heard[$id] = [DateTime]::Now }; $on[$id] = $now }
   if ($player -eq 'browser') { $all = @($all | Where-Object { $_.SourceAppUserModelId -notmatch $music }) }
   elseif ($player -ne 'last') { $all = @($all | Where-Object { $_.SourceAppUserModelId -match $music }) }
   elseif (-not $began.Count) { return $mgr.GetCurrentSession() }
-  $all | Sort-Object { [int][bool]$on[$_.SourceAppUserModelId] }, { if ($began[$_.SourceAppUserModelId]) { $began[$_.SourceAppUserModelId] } else { [DateTime]::MinValue } } -Descending | Select-Object -First 1
+  # Several can play at once: then it is the one that started last.
+  $all | Sort-Object { [int][bool]$on[$_.SourceAppUserModelId] }, { $id = $_.SourceAppUserModelId; $when = if ($on[$id]) { $began[$id] } else { $heard[$id] }; if ($when) { $when } else { [DateTime]::MinValue } } -Descending | Select-Object -First 1
 }
 while ($null -ne ($line = [Console]::In.ReadLine())) {
   $out = @{ title = ''; artist = ''; playing = $false }
