@@ -71,6 +71,6 @@ A page is a folder in `projects/`:
 - `iphone-stand-magsafe-plate.3mf`: the same plate with a seat for a MagSafe puck, 56 mm wide and 5.3 mm thick. Not printed yet.
 - `iphone-stand-all.3mf`: both of the above in one print.
 
-The full stand has not been printed yet; the second test piece fits the foot. A first flat test piece showed that the monitor foot floats above the desk, so the stand got two 35 mm stops at the back. `stand/model/` has the source in Partdown.
+The full stand is printed and fits the foot. A first flat test piece showed that the monitor foot floats above the desk, so the stand got two 35 mm stops at the back. `stand/model/` has the source in Partdown.
 
 `deploy.sh`, `docs/` and `tests/` come from the repo template and are not used here.
