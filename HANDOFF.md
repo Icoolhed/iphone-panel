@@ -1,6 +1,6 @@
 # Handoff, 2026-12-25
 
-Grenen `sidor-och-skins`. Inget är pushat: först ska Isak prova på telefonen och säga ja.
+Repot är publikt sedan 2026-12-25. `main` och `sidor-och-skins` är på samma version. Egna sidor och widgetar är inte incheckade.
 
 ## Gjort
 

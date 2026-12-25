@@ -2,7 +2,14 @@
 
 An old iPhone as a small desk display for a Windows PC, in a 3D printed stand. A homemade take on the Corsair Xeneon Edge.
 
-The PC serves a web page on the local network and the phone shows it full screen. It shows the clock, GPU, CPU and memory load, and the current track, with buttons for music and volume. No jailbreak or app is needed.
+![The mixer page](docs/mixer.png)
+
+The PC serves a web page on the local network and the phone shows it full screen. No jailbreak or app is needed.
+
+- **Shows** clocks in many styles, computer load, weather, what is playing, GitHub activity and more.
+- **Controls** music, volume, each channel in SteelSeries Sonar with ChatMix, programs, shortcuts and timers.
+- **Is yours to change** in a builder on the PC: pages, layout, colors, about 140 fonts, 1,700 icons, moving backgrounds and 13 languages.
+- **Spares the screen**: it goes black when nobody is there.
 
 ## Start
 
@@ -22,7 +29,7 @@ To start it hidden every time you sign in to Windows, run `powershell -Execution
 
 Open http://localhost:8377/builder on the PC to change pages, widgets, skins, language and font. Changes are saved at once, and the phone fades over to them within a second or two. It only answers on the PC itself.
 
-Pull a widget in the preview to move it and pull its corner to resize it. The arrow keys do the same, with Shift to resize. When the server's own code has changed, the builder shows a Restart button.
+Pull a widget in the preview to move it and pull its corner to resize it. The arrow keys do the same, with Shift to resize. **Save for later** keeps a widget with its look, ready to add to any page. When the server's own code has changed, the builder shows a Restart button.
 
 ## Pages, widgets and skins
 
@@ -52,6 +59,14 @@ What is fetched from the internet, and only while a widget or background uses it
 
 The moon's surface is NASA's map from the [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720). `sound.ps1` measures how loud 24 pitches are in what the computer plays. It only runs while the panel shows them, and saves nothing.
 
+## Sound
+
+Mute silences every device that plays, since programs like SteelSeries Sonar give each kind of sound a device of its own. The mixer, ChatMix and the single channels need Sonar in its classic mode, not streamer mode. Pull a channel up or down, or tap it to mute. ChatMix is pulled by its knob, and a tap sets it back to the middle. Sonar's interface is not a public one, so an update can break this part.
+
+## Sparing the screen
+
+An OLED screen wears where it shows the same thing for a long time. After 10 minutes without use of the PC or the panel, the screen goes black but for a dim clock that moves each minute, and two hours later that goes out too. The first touch only wakes it. The time is under Settings in the builder. Everything also moves a few pixels each minute. Keep the phone's brightness low as well.
+
 ## Project pages
 
 A real project can have a page of its own, designed for it. Claude Code makes one when a project starts, with the skill `panel-page` in `~/.claude/skills`. When a new page appears, its name takes over the screen for a few seconds and the panel goes there. The page hides after three days without changes. The builder's Projects tab can keep it, hide it, or turn the takeover off.
@@ -71,7 +86,7 @@ A page is a folder in `projects/`:
 - `v-test.3mf`: a light test of the back edge and its two tall stops, with a line every 5 mm. Print this first, in a light color.
 - `iphone-stand-plate-1.3mf`: the stand, black with a red line (two filaments).
 - `iphone-stand-plate-2.3mf`: the charging plate. It has no room for a charger, so use it with a cable.
-- `iphone-stand-magsafe-plate.3mf`: the same plate with a seat for a MagSafe puck, 56 mm wide and 5.3 mm thick. Not printed yet.
+- `iphone-stand-magsafe-plate.3mf`: the same plate with a seat for a MagSafe puck, 56 mm wide and 5.3 mm thick. Printed, and it charges the phone in the stand.
 - `iphone-stand-all.3mf`: both of the above in one print.
 
 The full stand is printed and fits the foot. A first flat test piece showed that the monitor foot floats above the desk, so the stand got two 35 mm stops at the back. `stand/model/` has the source in Partdown.
