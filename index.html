@@ -14,7 +14,7 @@
     font: 17px/1.25 var(--font); user-select: none; -webkit-user-select: none; }
   #view { height: 100%; transition: transform 2s, opacity .8s; }
   .off #view { opacity: 0; pointer-events: none; }
-  #track { height: 100%; display: flex; transition: transform .5s cubic-bezier(.22, 1, .36, 1), opacity .25s; }
+  #track { height: 100%; display: flex; will-change: transform; transition: transform .5s cubic-bezier(.22, 1, .36, 1), opacity .25s; }
   #track.drag { transition: none; }
   .page { flex: 0 0 100%; height: 100%; }
   #where { position: fixed; top: 6px; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 8px;
@@ -32,9 +32,12 @@
   let names = [], skins = [], skin = 0, page = 0, hide
   // Shows which page and skin you are on, and fades away when you stop touching.
   const short = f => f.replace(/^\d+-|\.\w+$/g, '')
+  let shown
   function where() {
-    $('where').replaceChildren(...names.map((n, i) => Object.assign(document.createElement('i'), { className: i === page ? 'on' : '' })),
+    const now = page + ' ' + skin + ' ' + names.length
+    if (now !== shown) $('where').replaceChildren(...names.map((n, i) => Object.assign(document.createElement('i'), { className: i === page ? 'on' : '' })),
       `${short(names[page] || '')} · ${short(skins[skin] || '')}`)
+    shown = now
     $('where').classList.add('show')
     clearTimeout(hide); hide = setTimeout(() => $('where').classList.remove('show'), 1800)
   }
@@ -90,37 +93,45 @@
   }
   // Swipes follow the finger, like on the iPhone: drag back to cancel, flick to go on, catch it mid-flight.
   // They only start away from the bottom edge, which has the iPhone's own gesture.
-  let drag, swiped
+  let drag, swiped, held, wait
+  const letGo = () => { clearTimeout(wait); held?.classList.remove('press'); held = null }
   // A swipe that ends on a button must not press it.
   addEventListener('click', e => { if (swiped) e.stopPropagation() }, true)
   // Past the first or last page it gets heavier the further you pull.
   const band = (d, size) => d * .55 / (1 + Math.abs(d) * .55 / size)
   addEventListener('pointerdown', e => {
     if (!e.isPrimary) return
-    swiped = false; where()
+    swiped = false; letGo()
+    held = e.target.closest?.('button')
+    const b = held
+    wait = setTimeout(() => b?.classList.add('press'), 60)
     if (e.clientY >= innerHeight * .85) return
     const off = new DOMMatrix(getComputedStyle($('track')).transform).m41 + page * $('view').clientWidth
-    const moving = Math.abs(off) > 1
-    if (moving) { $('track').classList.add('drag'); place(off); swiped = true }
+    const moving = Math.abs(off) > 24
+    if (moving) { letGo(); where(); $('track').classList.add('drag'); place(off); swiped = true }
     drag = { x: e.clientX - off, y: e.clientY, axis: moving ? 'x' : '', trail: [] }
   })
   addEventListener('pointermove', e => {
     if (!drag || !e.isPrimary) return
     let dx = e.clientX - drag.x, dy = e.clientY - drag.y
     if (!drag.axis) {
-      if (Math.hypot(dx, dy) < 8) return
+      if (Math.hypot(dx, dy) < 10) return
+      letGo()
       drag.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : e.clientX > innerWidth * .2 && e.clientX < innerWidth * .8 ? 'y' : 'no'
       swiped = true
-      if (drag.axis !== 'no') $('track').classList.add('drag')
+      if (drag.axis !== 'no') { $('track').classList.add('drag'); where() }
+      drag.x = e.clientX; drag.y = e.clientY; dx = dy = 0
     }
     const d = drag.axis === 'x' ? dx : dy
     drag.trail.push({ d, t: e.timeStamp })
     if (drag.trail.length > 5) drag.trail.shift()
     if (drag.axis === 'x') place((page === 0 && dx > 0) || (page === names.length - 1 && dx < 0) ? band(dx, innerWidth) : dx)
     if (drag.axis === 'y') place(0, band(dy, 140))
-    where()
+    if (drag.axis !== 'no') where()
   })
   function release(e) {
+    if (e.type === 'pointercancel') letGo()
+    else setTimeout(letGo, 120)
     if (!drag || !e.isPrimary) return
     const { axis, trail } = drag, last = trail.at(-1), first = trail[0]
     drag = null

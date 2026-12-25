@@ -15,7 +15,7 @@ const css = `
   .idag .song { flex: 1; min-width: 0; } .idag .song div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .idag #title { font-size: 20px; font-weight: 600; } .idag #artist { color: var(--dim); min-height: 1.25em; }
   .idag button { width: 60px; height: 56px; border: 0; border-radius: 6px; background: none; color: var(--text); display: grid; place-items: center; }
-  .idag button:active { background: var(--press); } .idag button:focus-visible { outline: 2px solid var(--text); }
+  .idag button.press { background: var(--press); } .idag button:focus-visible { outline: 2px solid var(--text); }
   .idag svg { width: 28px; height: 28px; fill: currentColor; }
   @media (orientation: portrait) { .idag { grid-template: auto auto 1fr / 1fr; gap: 34px; padding-top: max(40px, env(safe-area-inset-top)); }
     .idag time { font-size: 27vw; } .idag footer { flex-wrap: wrap; align-self: end; justify-content: space-between; } .idag .song { flex-basis: 100%; } }

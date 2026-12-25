@@ -5,7 +5,7 @@ const css = `
   .knappar button { min-height: 0; border: 0; border-radius: 24px; background: var(--tile); color: var(--text);
     font: 600 15px/1.2 var(--font); display: grid; place-content: center; justify-items: center; gap: 10px; font-variant-numeric: tabular-nums;
     transition: transform .35s cubic-bezier(.22, 1, .36, 1), background .25s, color .25s; }
-  .knappar button:active { transform: scale(.93); transition-duration: .1s; }
+  .knappar button.press { transform: scale(.93); transition-duration: .1s; }
   .knappar .app { width: 60px; height: 60px; border-radius: 15px; display: grid; place-items: center; color: #fff;
     background: linear-gradient(rgb(255 255 255 / .16), transparent) var(--c, #636366); }
   .knappar button.on { background: var(--text); color: var(--bg); }
@@ -46,9 +46,6 @@ export default root => {
       end = Date.now() + w.minutes * 60000; b.classList.add('on'); show(); id = setInterval(show, 250)
     }
   }
-
-  // Makes iOS show the pressed look.
-  grid.addEventListener('touchstart', () => {}, { passive: true })
 
   return s => {
     if (!tiles.length) s.widgets.forEach(tile)
