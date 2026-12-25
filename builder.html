@@ -771,6 +771,14 @@
   // While backgrounds change by themselves, the one you choose is also the one that shows now.
   const everywhere = field => { setting({ field }); if (shuffled) { shuffled = field || 'waves'; pick('back', shuffled); draw() } }
   const STARTS = ['line', 'rain', 'stars', 'embers', 'sea', 'orbit', 'sound', 'towers', 'cube', 'flip', 'core', 'pixels', 'portal', 'dial', 'snap'].map(x => [x, x[0].toUpperCase() + x.slice(1)])
+  // Shows them all, here and on the phone, one after another.
+  let touring = false
+  async function showAll() {
+    const tell = what => fetch('/builder/preview/start/' + what, { method: 'POST' }).catch(() => {})
+    if (touring) { tell('stop'); frame.contentWindow.begin('stop'); return }
+    touring = true; draw(); scrollTo({ top: 0 })
+    try { await line; await frame.contentWindow.load(true); tell('all'); await frame.contentWindow.begin('all') } finally { touring = false; draw() }
+  }
   async function playStart() {
     const all = STARTS.map(x => x[0]).filter(x => x !== played), now = data.settings.start || ''
     played = now === 'page' ? '' : now || all[Math.floor(Math.random() * all.length)]
@@ -788,7 +796,7 @@
       field('Start animation', select(s.start || '', [['', 'A new one each time'], ['page', 'One that suits the page'], ...STARTS, ['off', 'Off']], start => setting({ start }))),
       field('Player shows', select(s.player || '', [['', 'Music'], ['browser', 'The browser'], ['last', 'What played last']], player => setting({ player }))),
       field('Sound waves follow', select(s.sound || '', [['', 'Spotify first, then what plays'], ['Aux', 'Sonar Aux'], ['Media', 'Sonar Media'], ['Gaming', 'Sonar Game'], ['Chat', 'Sonar Chat'], ['default', 'The default speakers']], sound => setting({ sound })))),
-      s.start !== 'off' && el('div', { style: 'margin-bottom: 14px' }, button('Show start animation', () => { scrollTo({ top: 0 }); line.then(() => frame.contentWindow.load(true)); line.then(playStart) })),
+      el('div', { className: 'row', style: 'margin-bottom: 14px' }, [button(touring ? 'Stop' : 'Show all animations', showAll), s.start !== 'off' && !touring && button('Show start animation', () => { scrollTo({ top: 0 }); line.then(() => frame.contentWindow.load(true)); line.then(playStart) })].filter(Boolean)),
       el('div', { className: 'row' }, button(words ? 'Close words' : 'Edit words', () => { words = !words; draw() }),
         words && button('Copy language', () => {
           const { code, ...now } = language(), next = free(code, data.languages.map(l => l.code))
@@ -835,7 +843,7 @@
     } else if (tab === 'Projects') {
       part('strip', [project, data.projects.map(p => p.title)], projectStrip); part('middle', data.projects[project] && [data.projects[project].name, data.projects[project].show, s.hidden], projectMiddle); part('side', '', () => [])
     } else {
-      part('strip', '', () => []); part('middle', [s, words, language().code, data.languages.length], settingsMiddle); part('side', '', () => [])
+      part('strip', '', () => []); part('middle', [s, words, language().code, data.languages.length, touring], settingsMiddle); part('side', '', () => [])
     }
     document.querySelector('main').style.gridTemplateColumns = tab === 'Pages' || tab === 'Skins' ? '' : '1fr'
     preview()

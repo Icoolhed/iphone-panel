@@ -63,6 +63,7 @@
   #rest { position: fixed; inset: 0; z-index: 5; display: none; } .rest #rest { display: block; } #rest time { position: absolute; font: 500 34px/1 var(--font); font-variant-numeric: tabular-nums; color: #4a4a4a; transition: opacity 1.5s; }
   #where { position: fixed; top: 9px; left: 0; right: 0; height: 16px; font-size: 12px; color: var(--dim);
     text-transform: capitalize; pointer-events: none; opacity: 0; transition: opacity .8s; }
+  #named { position: fixed; left: 0; right: 0; bottom: 12px; z-index: 7; text-align: center; font-size: 13px; color: #fff; text-shadow: 0 0 6px #000; text-transform: capitalize; pointer-events: none; }
   #where.show { opacity: 1; transition-duration: .2s; }
   #dots, #skinname { position: absolute; top: 0; left: 50%; transform: translateX(-50%); transition: opacity .25s; }
   #dots { display: flex; gap: 8px; top: 3px; }
@@ -397,18 +398,30 @@
     }
     return { picture: p.canvas, figures: f.canvas }
   }
-  async function begin(show) {
+  // All of them after each other, a little faster and with their names. A tap goes on to the next.
+  let touring = false
+  async function tour() {
+    if (touring) return
+    touring = true; const { STYLES } = await import(base + '/lib/start.js'), label = document.createElement('div'); label.id = 'named'; document.body.append(label)
+    try {
+      while (beginning) await new Promise(r => setTimeout(r, 100))
+      for (const k of Object.keys(STYLES)) { if (!touring) break; label.textContent = k; await begin(k, 1.5); await new Promise(r => setTimeout(r, 350)) }
+    } finally { touring = false; label.remove() }
+  }
+  async function begin(show, speed = 1) {
+    if (show === 'stop') { touring = false; return }
+    if (show === 'all') return tour()
     if (beginning) return
     const body = document.body.classList; beginning = true; body.add('starting'); touched = performance.now()
     try {
       if ((starts === 'off' && !show) || still.matches || document.hidden) return
-      const [{ default: start, STYLES, suits }] = await Promise.all([import(base + '/lib/start.js'), document.fonts.ready, new Promise(r => setTimeout(r, 450))])
+      const [{ default: start, STYLES, suits }] = await Promise.all([import(base + '/lib/start.js'), document.fonts.ready, new Promise(r => setTimeout(r, speed > 1 ? 300 : 450))])
       const here = built[page], css = getComputedStyle(alone(here) ? here.root : $('view')), mine = here?.colors || {}, now = new Date()
-      const kinds = Object.keys(STYLES), others = kinds.filter(k => k !== localStorage.start), matches = starts === 'page'
+      const kinds = Object.keys(STYLES), others = kinds.filter(k => k !== localStorage.start), matches = starts === 'page' && !kinds.includes(show)
       const style = matches ? suits(here?.paint ? '' : !here?.project && !here?.keep && shuffled || here?.field || (here?.project ? '' : here?.back) || panelField) : kinds.includes(show) ? show : kinds.includes(starts) ? starts : others[Math.floor(Math.random() * others.length)]
       localStorage.start = style
       const { shown, over } = start({ style, picture: matches && $('back').lastElementChild, text: now.toTimeString().slice(0, 5), font: css.getPropertyValue('--numbers') || css.getPropertyValue('--font'), weight: css.getPropertyValue('--big').trim() || 600,
-        line: mine.line || css.getPropertyValue('--line'), color: mine.text || css.getPropertyValue('--figure') || css.getPropertyValue('--text'), visits: names.map(n => visits()[n] || 0), behind: () => seenNow(built[page]) })
+        line: mine.line || css.getPropertyValue('--line'), color: mine.text || css.getPropertyValue('--figure') || css.getPropertyValue('--text'), visits: names.map(n => visits()[n] || 0), behind: () => seenNow(built[page]), speed })
       await shown; body.add('arrive'); body.remove('starting'); await over
     } catch (e) { console.error('start', e) } finally { body.remove('starting'); beginning = false; setTimeout(() => body.remove('arrive'), 1200) }
   }
