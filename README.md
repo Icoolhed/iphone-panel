@@ -24,6 +24,17 @@ Swipe sideways to change page. Swipe up or down in the middle of the screen to c
 
 Each page is a file in `pages/` and each skin a file in `skins/`, in name order. Put a new file there and the panel reloads with it. A page is a JavaScript module like `pages/01-idag.js`, with its CSS under its own class. A skin is CSS that sets the colors in `skins/01-rod.css`.
 
+## Widgets
+
+Each tile on the button page is a JSON file in `widgets/`, in name order. Rename to move it, delete to remove it, copy to make a new one; the panel reloads by itself.
+
+`label` is the text and `icon` an SVG path on a 24x24 grid. Then one of:
+
+- `"open": "steam://open/main"`: opens an address, program or file
+- `"key": "win+shift+s"`: presses a key combination
+- `"do": "mute"`: `mute`, `mic`, `lock`, `play`, `next`, `prev`, `volup` or `voldown`
+- `"minutes": 5`: a timer on the phone
+
 ## Stand
 
 `stand/` has the print files, for an iPhone 12 without a case in the V of an LG UltraGear monitor foot. PETG, no supports.
@@ -34,9 +45,5 @@ Each page is a file in `pages/` and each skin a file in `skins/`, in name order.
 - `iphone-stand-all.3mf`: both of the above in one print.
 
 The full stand has not been printed yet; the second test piece fits the foot. A first flat test piece showed that the monitor foot floats above the desk, so the stand got two 35 mm stops at the back. `stand/model/` has the source in Partdown.
-
-## Planned
-
-A streamer board.
 
 `deploy.sh`, `docs/` and `tests/` come from the repo template and are not used here.

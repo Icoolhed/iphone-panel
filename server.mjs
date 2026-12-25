@@ -75,14 +75,30 @@ setInterval(() => {
 const folders = { pages: ['.js', 'text/javascript'], skins: ['.css', 'text/css'] }
 const list = folder => fs.readdirSync(path.join(dir, folder)).filter(f => f.endsWith(folders[folder][0])).sort()
 
+// A widget is a JSON file. The phone only sends its name, so it can only run what is on disk.
+function widgets() {
+  return fs.readdirSync(path.join(dir, 'widgets')).filter(f => f.endsWith('.json')).sort().map(f => {
+    const name = f.slice(0, -5)
+    try { return { ...JSON.parse(fs.readFileSync(path.join(dir, 'widgets', f), 'utf8').replace(/^\uFEFF/, '')), name } }
+    catch { return { name, label: 'Fel i ' + f } }
+  })
+}
+function press(name) {
+  const w = widgets().find(w => encodeURIComponent(w.name) === name)
+  const line = !w ? '' : w.do ? w.do : w.key ? 'key ' + w.key : w.open ? 'open ' + w.open : ''
+  if (line) helper.stdin.write(String(line).replace(/[\r\n]/g, '') + '\nnow\n')
+  return !!line
+}
+
 const commands = new Set(['play', 'next', 'prev', 'volup', 'voldown', 'mute'])
 http.createServer((req, res) => {
   const [, k, key, what, arg] = new URL(req.url, 'http://x').pathname.split('/')
   const send = (code, type, body) => { res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' }); res.end(body) }
   if (k !== 'k' || key !== KEY) return send(404, 'text/plain', 'Not found')
   if (!what && req.method === 'GET') return send(200, 'text/html; charset=utf-8', fs.readFileSync(path.join(dir, 'index.html')))
-  if (what === 'stats' && req.method === 'GET') { lastSeen = Date.now(); return send(200, 'application/json', JSON.stringify({ ...state, pages: list('pages'), skins: list('skins') })) }
+  if (what === 'stats' && req.method === 'GET') { lastSeen = Date.now(); return send(200, 'application/json', JSON.stringify({ ...state, pages: list('pages'), skins: list('skins'), widgets: widgets() })) }
   if (what === 'do' && req.method === 'POST' && commands.has(arg)) { helper.stdin.write(arg + '\nnow\n'); return send(204, 'text/plain') }
+  if (what === 'widget' && req.method === 'POST' && press(arg)) return send(204, 'text/plain')
   if (Object.hasOwn(folders, what) && req.method === 'GET') {
     const file = list(what).find(f => encodeURIComponent(f) === arg)
     if (file) return send(200, folders[what][1] + '; charset=utf-8', fs.readFileSync(path.join(dir, what, file)))

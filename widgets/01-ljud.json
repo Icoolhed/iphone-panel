@@ -1,0 +1,5 @@
+{
+  "label": "Ljud av",
+  "icon": "M4 9v6h4l5 4V5L8 9zM16 9.5l5 5M21 9.5l-5 5",
+  "do": "mute"
+}
