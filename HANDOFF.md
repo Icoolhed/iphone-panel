@@ -4,12 +4,14 @@ Grenen `sidor-och-skins`. Inget är pushat: först ska Isak prova på telefonen 
 
 ## Gjort
 
-- Sidor: clock, Skybreak, Controls, Media, Work, System, GitHub. Alla är ritade som klocksidan: svart, stora siffror, tunna streck, en linje.
+- Sidor: clock, Skybreak, Controls, Media, Work, System, GitHub. Alla är ritade som klocksidan: svart, stora siffror, tunna streck, en linje. Efter sista sidan kommer den första.
 - Media har skivomslag, tid kvar och volymstapel. System har kurvor för de senaste 90 sekunderna.
 - GitHub visar bidrag, dagar i rad och öppna pull requests. Siffrorna läses med `gh` var femte minut (`github.mjs`).
 - Riktiga projekt får en egen sida i `projects/<namn>/`, gjord för projektet. Skybreak är den första. En ny sida tar över skärmen några sekunder.
 - Skillen `panel-page` i `~/.claude/skills` beskriver hur Claude gör en sida, och en rad i `~/.claude/CLAUDE.md` säger när.
 - 12 språk, cirka 140 fonter (110 följer med i `fonts/library/`) och egna fontfiler. Allt ändras i byggaren under Settings, även orden.
+- Widgetar flyttas och ändrar storlek direkt i byggarens förhandsvisning (12 kolumner, 6 rader), och har egen stil, färg och sida. Klocksidan är också en vanlig sida nu.
+- Byggaren visar ändringar direkt och sparar i bakgrunden. När serverns kod har ändrats visar den en Restart-knapp.
 - Rött nattläge på valda tider, som StandBy på iPhone.
 
 - Telefonen laddas aldrig om vid ändringar, utan tonar över (`apply` i `index.html`). Den laddas bara om när `index.html` eller `lib/` ändras.

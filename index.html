@@ -17,7 +17,7 @@
   #view { position: relative; height: 100%; transition: transform 2s, opacity .8s; }
   /* Dim red after dark, like the iPhone's own StandBy. */
   .night #view { --text: #d8291c; --dim: #7d1a12; --track: #250704; --press: #330a06; --line: #5a120b; --hot: #ff5a45; --hot-text: #ff5a45; color: var(--text); }
-  .night .page img, .night .page video { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(6) brightness(.6); }
+  .night .cell { --text: #d8291c !important; }
   .off #view { opacity: 0; pointer-events: none; }
   #track { height: 100%; display: flex; will-change: transform; transition: transform .5s cubic-bezier(.22, 1, .36, 1), opacity .25s; }
   #track.drag { transition: none; }
@@ -40,7 +40,8 @@
 <script>
   const $ = id => document.getElementById(id), base = location.pathname.replace(/\/$/, '')
   // Pages, widgets and skins are files on the computer. When one changes, only what it touches is made again.
-  let lastOk = Date.now(), version, app, stats, built = [], mode = 0
+  let lastOk = Date.now(), version, app, stats, built = [], panelMode = 0
+  const MODES = { waves: 0, lines: 1, stars: 2, off: -1 }
   // The builder's preview asks for a page and a skin in the address, and saves nothing.
   let asked = new URLSearchParams(location.hash.slice(1))
   const saved = key => asked.get(key) ?? localStorage[key]
@@ -73,14 +74,20 @@
     clearTimeout(hide); hide = setTimeout(() => $('where').classList.remove('show'), 1100)
   }
   // Where the pages are: the page's own place plus how far the finger has pulled.
+  // After the last page comes the first. laps counts how many times around, and each page stands at its place nearest to you.
+  let laps = 0
   function place(x = 0, y = 0) {
-    at = page - x / innerWidth
-    $('track').style.transform = `translate3d(calc(${-100 * page}% + ${x}px), ${y}px, 0)`
+    const n = built.length || 1, to = page + laps * n, before = at
+    at = to - x / innerWidth
+    built.forEach((b, i) => { const lap = Math.round(((before + at) / 2 - i) / n); b.root.style.transform = lap ? `translateX(${lap * n * 100}%)` : '' })
+    $('track').style.transform = `translate3d(calc(${-100 * to}% + ${x}px), ${y}px, 0)`
     $('track').style.opacity = 1 - Math.min(Math.abs(y) / 100, .6)
   }
   function turn(i) {
-    near(); page = Math.max(0, Math.min(names.length - 1, i))
+    near(); const n = names.length || 1
+    laps += Math.floor(i / n); page = (i % n + n) % n; see()
     place()
+    dispatchEvent(new CustomEvent('turned', { detail: names[page] }))
   }
   function wear(i) {
     skin = (i + skins.length) % skins.length
@@ -105,7 +112,7 @@
   function near() { awake = 1; see(); clearTimeout(sleep); sleep = setTimeout(() => { if (drag) return near(); awake = 0; see() }, 700) }
   function see() {
     built.forEach((b, i) => {
-      const on = Math.abs(i - page) <= awake
+      const far = Math.abs(i - page), on = Math.min(far, built.length - far) <= awake
       if (on === b.on) return
       b.on = on; b.root.style.visibility = on ? '' : 'hidden'
       for (const f of b.seen) f(on)
@@ -123,7 +130,7 @@
   }
   async function build(p, widgets, key, ctx) {
     const root = document.createElement('div'), end = new AbortController()
-    const b = { file: p.file, project: p.project, key, root, end, seen: [], loops: [], update() {} }
+    const b = { file: p.file, field: p.field, project: p.project, key, root, end, seen: [], loops: [], update() {} }
     root.className = 'page'
     const url = p.project ? `${base}/project/${p.project}` : p.widgets ? `${base}/lib/buttons.js` : `${base}/pages/${encodeURIComponent(p.file)}`
     try {
@@ -149,7 +156,7 @@
     if (app && app !== config.app) return location.reload()
     app = config.app
     // Known words are translated, names you have written yourself are shown as they are.
-    const { language, settings, fonts } = config, ctx = { t: word => language.words[word] || word, locale: language.locale, fit }
+    const { language, settings, fonts } = config, ctx = { t: word => language.words[word] || word, locale: language.locale, fit, soon }
     const [text, numbers] = await Promise.all([settings.font, settings.numbers].map(id => font(fonts.find(f => f.id === id))))
     const next = []
     for (const p of config.pages) {
@@ -162,17 +169,17 @@
       const set = (name, value) => value ? root.style.setProperty(name, value) : root.style.removeProperty(name)
       for (const b of built) if (!next.includes(b)) { b.end.abort(); b.root.remove() }
       next.forEach((b, i) => { if (track.children[i] !== b.root) track.insertBefore(b.root, track.children[i] || null) })
-      built = next; names = built.map(b => b.file); $('dots').replaceChildren()
+      laps = 0; at = 0; built = next; names = built.map(b => b.file); $('dots').replaceChildren()
       root.lang = language.locale; words = ctx.t; announcing = settings.announce !== 'off'; night = settings.night; dusk()
       set('--font', text); set('--numbers', numbers); set('--big', settings.weight)
-      mode = { '': 0, lines: 1, stars: 2, off: -1 }[settings.field || ''] ?? 0
+      panelMode = MODES[settings.field] ?? 0
       const worn = skins[skin] ?? saved('skin')
       skins = config.skins.map(s => s.file); sheets = config.skins.map(s => s.css); wear(Math.max(0, skins.indexOf(worn)))
       track.classList.add('drag') // Straight to the page, without sliding past the others.
       turn(Math.max(0, names.indexOf(here))); track.offsetHeight; track.classList.remove('drag')
     }
     // One picture fades into the next. Older phones change at once.
-    if (built.length && document.startViewTransition && !document.hidden) await document.startViewTransition(change).updateCallbackDone
+    if (built.length && !base.startsWith('/builder') && document.startViewTransition && !document.hidden) await document.startViewTransition(change).updateCallbackDone
     else change()
   }
   let night
@@ -182,9 +189,12 @@
   }
   setInterval(dusk, 60000)
 
-  let next, asking
-  async function load() {
-    if (asking) return
+  let next, asking, again
+  // After a press the answer is fetched quickly, not at the next second.
+  const soon = () => { for (const ms of [120, 320, 680, 1300]) setTimeout(load, ms, true) }
+  // The builder says when something has changed. If an answer is already on its way, it is asked for again.
+  async function load(now) {
+    if (asking) { if (now) again = true; return }
     asking = true; clearTimeout(next)
     try {
       const r = await fetch(base + '/stats', { signal: AbortSignal.timeout(4000) })
@@ -196,7 +206,7 @@
     } catch (e) { if (e) console.warn(String(e)) }
     // The screen goes black when the computer is off, which spares the OLED.
     document.body.classList.toggle('off', Date.now() - lastOk > 15000)
-    asking = false; next = setTimeout(load, 1000)
+    asking = false; next = setTimeout(load, again ? 0 : 1000); again = false
   }
   // The builder turns its preview through the address.
   addEventListener('hashchange', () => {
@@ -215,7 +225,7 @@
     requestAnimationFrame(frame)
     if (document.hidden || document.body.classList.contains('off')) return
     for (const b of built) if (b.on) for (const l of b.loops) if (now - l.last >= l.gap - 5) { l.last = now; l.draw(now) }
-    const away = mode < 0 || !light || (built[page]?.project && !awake)
+    const mode = MODES[built[page]?.field] ?? panelMode, away = mode < 0 || !light || (built[page]?.project && !awake)
     $('field').classList.toggle('away', !!away)
     if (away || now - drawn < (awake || now - touched < 1500 ? 14 : 36)) return
     drawn = now
@@ -233,42 +243,44 @@
   let light, touched = -9999
   import(base + '/lib/field.js').then(m => { light = m.default($('field')) }).catch(() => {})
   requestAnimationFrame(frame)
+  // A project's page has its own colors, so the skin is not changed there.
   // Swipes follow the finger, like on the iPhone: drag back to cancel, flick to go on, catch it mid-flight.
   // They only start away from the bottom edge, which has the iPhone's own gesture.
   let drag, swiped, held, wait
   const letGo = () => { clearTimeout(wait); held?.classList.remove('press'); held = null }
   // A swipe that ends on a button must not press it.
   addEventListener('click', e => { if (swiped) e.stopPropagation() }, true)
-  // Past the first or last page it gets heavier the further you pull.
+  // Between skins it gets heavier the further you pull.
   const band = (d, size) => d * .55 / (1 + Math.abs(d) * .55 / size)
   addEventListener('pointerdown', e => {
     if (!e.isPrimary) return
-    light?.tap(e.clientX, e.clientY); touched = performance.now(); near()
+    touched = performance.now()
     swiped = false; letGo()
     held = e.target.closest?.('button')
     const b = held
     wait = setTimeout(() => b?.classList.add('press'), 60)
     if (e.clientY >= innerHeight * .85) return
-    const off = new DOMMatrix(getComputedStyle($('track')).transform).m41 + page * $('view').clientWidth
+    const off = new DOMMatrix(getComputedStyle($('track')).transform).m41 + (page + laps * names.length) * $('view').clientWidth
     const moving = Math.abs(off) > 24
-    if (moving) { letGo(); where('x', page - off / innerWidth); $('track').classList.add('drag'); place(off); swiped = true }
+    if (moving) { near(); letGo(); where('x', page - off / innerWidth); $('track').classList.add('drag'); place(off); swiped = true }
     drag = { x: e.clientX - off, y: e.clientY, axis: moving ? 'x' : '', trail: [] }
   })
   addEventListener('pointermove', e => {
     if (!drag || !e.isPrimary) return
     let dx = e.clientX - drag.x, dy = e.clientY - drag.y
     if (!drag.axis) {
-      if (Math.hypot(dx, dy) < 10) return
+      // A quick tap often slides a little, so a button holds on longer.
+      if (Math.hypot(dx, dy) < (held ? 18 : 10)) return
       letGo()
-      drag.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : e.clientX > innerWidth * .2 && e.clientX < innerWidth * .8 ? 'y' : 'no'
-      swiped = true
-      if (drag.axis !== 'no') { $('track').classList.add('drag') }
+      drag.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : !built[page]?.project && e.clientX > innerWidth * .2 && e.clientX < innerWidth * .8 ? 'y' : 'no'
+      if (drag.axis === 'x') near()
+      if (drag.axis !== 'no') { swiped = true; $('track').classList.add('drag') }
       drag.x = e.clientX; drag.y = e.clientY; dx = dy = 0
     }
     const d = drag.axis === 'x' ? dx : dy
     drag.trail.push({ d, t: e.timeStamp })
     if (drag.trail.length > 5) drag.trail.shift()
-    if (drag.axis === 'x') place((page === 0 && dx > 0) || (page === names.length - 1 && dx < 0) ? band(dx, innerWidth) : dx)
+    if (drag.axis === 'x') place(names.length < 2 ? band(dx, innerWidth) : dx)
     if (drag.axis === 'y') place(0, band(dy, 140))
     if (drag.axis !== 'no') { where(drag.axis, page - dx / innerWidth); $('where').classList.toggle('drag', drag.axis === 'x') }
   })
@@ -285,15 +297,17 @@
     const size = axis === 'x' ? innerWidth : innerHeight
     const far = Math.abs(speed) > .3 ? Math.sign(speed) === Math.sign(last.d) : Math.abs(last.d) > size * (axis === 'x' ? .4 : .25)
     const step = e.type === 'pointerup' && far ? -Math.sign(last.d) : 0
-    if (axis === 'x') { turn(page + step); remember('page', names[page]); where('x') }
+    if (axis === 'x') { turn(names.length > 1 ? page + step : page); remember('page', names[page]); where('x') }
     else if (step && skins.length) change(step, -step)
     else place()
   }
+  // A picture must not be picked up with the mouse, because then the swipe never ends.
+  addEventListener('dragstart', e => e.preventDefault())
   addEventListener('pointerup', release)
   addEventListener('pointercancel', release)
   addEventListener('click', e => {
     const b = e.target.closest('[data-do]')
-    if (b) fetch(`${base}/do/${b.dataset.do}`, { method: 'POST' }).catch(() => {})
+    if (b) { fetch(`${base}/do/${b.dataset.do}`, { method: 'POST' }).catch(() => {}); soon() }
   })
   // Moves everything a few pixels each minute so nothing burns in.
   let n = 0

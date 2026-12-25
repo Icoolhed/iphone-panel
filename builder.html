@@ -6,67 +6,67 @@
 <style>
   * { box-sizing: border-box; margin: 0; }
   :root { color-scheme: dark; }
-  body { background: #0e0e0f; color: #e8e8e8; font: 14px/1.3 "Segoe UI", system-ui, sans-serif; padding: 16px 24px 32px; }
-  #app { max-width: 1000px; margin: 0 auto; }
-  button, input, select { font: inherit; color: inherit; background: #1b1b1d; border: 1px solid #333; border-radius: 6px; padding: 6px 10px; }
-  button { cursor: pointer; } button:hover { border-color: #666; }
-  input[type=color] { padding: 2px; width: 48px; height: 32px; }
-  :focus-visible { outline: 2px solid #e8e8e8; outline-offset: 1px; }
-  nav { display: flex; gap: 4px; margin-bottom: 14px; }
-  nav button { background: none; border-color: transparent; color: #999; }
-  .on, nav button.on { color: #fff; border-color: #b01522; background: #1b1b1d; }
-  .screen { position: relative; width: 100%; max-width: 632px; aspect-ratio: 844 / 390; margin: 0 auto 18px; border: 1px solid #333; border-radius: 14px; overflow: hidden; background: #000; }
+  body { background: #0b0b0c; color: #ececec; font: 14px/1.35 "Segoe UI", system-ui, sans-serif; padding: 18px 24px 48px; }
+  #app { max-width: 844px; margin: 0 auto; }
+  button, input, select { font: inherit; color: inherit; background: #1a1a1c; border: 1px solid transparent; border-radius: 7px; padding: 7px 12px; min-height: 34px; }
+  button { cursor: pointer; } button:hover { background: #252528; } button:active { background: #2e2e32; } button:disabled { opacity: .35; cursor: default; }
+  :focus-visible { outline: 2px solid #ececec; outline-offset: 2px; }
+  .on, .on:hover { background: #ececec; color: #0b0b0c; }
+  nav { display: flex; gap: 2px; margin: 0 0 14px -12px; }
+  nav button, nav button:hover { background: none; color: #8d8d92; } nav button:hover { color: #ececec; } nav button.on, nav button.on:hover { background: none; color: #fff; font-weight: 600; }
+  .screen { position: relative; aspect-ratio: 844 / 390; border-radius: 22px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px #2b2b2e; }
   iframe { position: absolute; top: 0; left: 0; width: 844px; height: 390px; border: 0; transform-origin: 0 0; }
-  .cols { display: grid; grid-template-columns: 190px 1fr 260px; gap: 20px; align-items: start; }
-  .list { display: grid; gap: 4px; }
-  .line { display: flex; gap: 4px; } .line > :first-child { flex: 1; min-width: 0; text-align: left; }
-  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-  .tile { height: 86px; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 4px; min-width: 0; }
-  .tile svg { width: 26px; height: 26px; }
-  .field { display: grid; gap: 4px; margin-bottom: 10px; color: #999; } .field > * { color: #e8e8e8; min-width: 0; }
-  .icons { display: flex; flex-wrap: wrap; gap: 4px; max-height: 150px; overflow: auto; }
-  .icons button { padding: 6px; display: grid; } .icons svg { width: 20px; height: 20px; }
-  svg { fill: currentColor; }
-  .words { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; } .words input { width: 100%; }
-  .words.single { grid-template-columns: 1fr; margin: 12px 0; }
-  .wide { grid-column: 2 / -1; } .wide .line > :first-child { flex: none; }
-  .fonts { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; margin-top: 10px; max-height: 420px; overflow: auto; } .fonts h2 { grid-column: 1 / -1; margin: 10px 0 0; }
-  .font { height: 74px; padding: 6px; display: grid; grid-template-rows: 1fr auto; place-items: center; overflow: hidden; } .font b { font-size: 26px; line-height: 1.2; font-weight: 500; white-space: nowrap; } .font small { color: #999; font-size: 11px; white-space: nowrap; }
-  h2 { font-size: 13px; font-weight: 600; margin: 18px 0 8px; }
-  #error { color: #ff6a5f; min-height: 1.3em; }
-  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+  #ghost { position: absolute; border: 2px solid #fff; border-radius: 8px; background: #ffffff1c; pointer-events: none; } #ghost.no { border-color: #ff5a50; background: #ff5a5022; } #ghost[hidden] { display: none; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  #strip { margin: 14px 0 22px; } #strip button { touch-action: none; } #strip .held { opacity: .5; }
+  .cols { display: grid; grid-template-columns: 1fr 260px; gap: 32px; align-items: start; }
+  h2 { font-size: 13px; font-weight: 400; color: #8d8d92; margin: 16px 0 6px; } h2:first-child { margin-top: 0; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; } .chip svg { width: 18px; height: 18px; flex: none; }
+  svg { fill: currentColor; display: block; }
+  .field { display: grid; gap: 5px; margin-bottom: 12px; color: #8d8d92; } .field > * { color: #ececec; width: 100%; }
+  .icons { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; } .icons button { padding: 0; height: 34px; display: grid; place-items: center; background: none; } .icons button:hover { background: #252528; } .icons .on { background: #ececec; } .icons svg { width: 20px; height: 20px; }
+  .narrow { max-width: 300px; }
+  .colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 0 14px; } input[type=color] { padding: 3px; height: 44px; }
+  .swatch { display: inline-flex; align-items: center; gap: 9px; } .swatch i { width: 30px; height: 18px; border-radius: 4px; border-bottom: 4px solid; font: 700 10px/13px "Segoe UI"; text-align: center; }
+  .fonts { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; margin-top: 14px; }
+  .font { height: 92px; padding: 8px; display: grid; grid-template-rows: 1fr auto; place-items: center; overflow: hidden; } .font b { font-size: 32px; line-height: 1.2; font-weight: 500; white-space: nowrap; } .font small { color: #8d8d92; font-size: 12px; white-space: nowrap; } .font.on small { color: #444; }
+  .words { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0 14px; margin-top: 16px; }
+  .gap { width: 12px; }
+  #note { color: #ff8078; } #note:not(:empty) { margin-bottom: 12px; display: flex; gap: 12px; align-items: center; } #note button { color: #ececec; }
+  @media (max-width: 720px) { .cols { grid-template-columns: 1fr; } }
 </style>
 <style id="faces"></style>
 <div id="app">
-  <nav></nav>
-  <div class="screen"><iframe title="Preview"></iframe></div>
-  <main></main>
-  <p id="error"></p>
+  <nav id="nav"></nav>
+  <div id="note" role="status"></div>
+  <div class="screen"><iframe title="Preview"></iframe><div id="ghost" hidden></div></div>
+  <div id="strip" class="row"></div>
+  <main class="cols"><div id="middle"></div><div id="side"></div></main>
 </div>
 <script>
-  // Every change is saved at once; the phone and the preview reload by themselves.
-  const $ = s => document.querySelector(s)
-  let data, tab = 'Pages', page = 0, picked = '', skin = 0, project = 0, fontsAt = 0, shown = '', words = false, fontFor = 'numbers'
+  // Changes show at once, here and in the preview, and are saved behind it. Only the parts that changed are drawn again.
+  const $ = id => document.getElementById(id), frame = document.querySelector('iframe')
+  let data, tab = 'Pages', page = 0, picked = '', skin = 0, project = 0, fontFor = 'numbers', group = '', words = false, error = ''
 
   function el(tag, props = {}, ...kids) {
     const e = Object.assign(document.createElement(tag), props)
-    e.append(...kids.filter(k => k !== null && k !== false && k !== undefined))
+    e.append(...kids.flat().filter(k => k !== null && k !== false && k !== undefined && k !== ''))
     return e
   }
   const button = (text, onclick, props) => el('button', { type: 'button', textContent: text, onclick, ...props })
-  const field = (name, control) => el('label', { className: 'field' }, name, control)
+  const field = (name, control) => { control.name = name; return el('label', { className: 'field' }, name, control) }
   const select = (value, options, onchange) => {
-    const s = el('select', {}, ...options.map(([v, t]) => el('option', { value: v, textContent: t })))
+    const s = el('select', {}, options.map(([v, t]) => el('option', { value: v, textContent: t })))
     s.value = value; s.onchange = () => onchange(s.value)
     return s
   }
-  const input = (value, onchange, props) => el('input', { value, onchange: e => onchange(e.target.value), ...props })
+  const input = (value, oninput, props) => el('input', { value, oninput: e => oninput(e.target.value), ...props })
   function icon(d, box = 24) {
     const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path')
     svg.setAttribute('viewBox', `0 0 ${box} ${box}`); p.setAttribute('d', d || ''); svg.append(p)
     return svg
   }
-  const bare = file => file.replace(/\.(json|js)$/, '')
+  const bare = file => file.replace(/\.(json|js)$/, ''), plain = name => name.replace(/^\d+-/, '')
   // A free file name made from a label.
   function free(label, taken) {
     const base = label.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'new'
@@ -75,175 +75,397 @@
     return name
   }
 
-  function projectsTab() {
-    project = Math.min(project, Math.max(0, data.projects.length - 1))
-    const p = data.projects[project], set = announce => save('settings', 'settings', { ...data.settings, announce })
-    return [el('div', { className: 'list' }, ...data.projects.map((x, i) => button(x.title, () => { project = i; draw() }, { className: i === project ? 'on' : '' }))),
-      el('div', {}, p && field('Show on the phone', select(p.show, [['auto', 'While it is active'], ['always', 'Always'], ['never', 'Never']], show => send({ op: 'save', kind: 'project', name: p.name, data: show }))),
-        field('Announce new projects', select(data.settings.announce || '', [['', 'Yes'], ['off', 'No']], set))), '']
+  // Makes a change here the way the server will make it in the files.
+  function here({ op, kind, name, data: value }) {
+    const put = (list, key, id, item) => { const i = list.findIndex(x => x[key] === id); if (i < 0) list.push(item); else list[i] = item; list.sort((a, b) => a[key] < b[key] ? -1 : 1) }
+    if (op === 'order') {
+      data.pages = value.map((f, i) => ({ ...data.pages.find(p => p.file === f), file: `${String(i + 1).padStart(2, '0')}-${plain(f)}` }))
+    } else if (op === 'delete') {
+      if (kind === 'page') data.pages = data.pages.filter(p => p.file !== name + '.json')
+      if (kind === 'skin') data.skins = data.skins.filter(s => s.name !== name)
+      if (kind === 'widget') { data.widgets = data.widgets.filter(w => w.name !== name); for (const p of data.pages) if (p.widgets) { p.widgets = p.widgets.filter(w => w !== name); if (p.layout) delete p.layout[name] } }
+      if (kind === 'language') data.languages = data.languages.filter(l => l.code !== name)
+      if (kind === 'font') data.fonts = data.fonts.filter(f => f.id !== name)
+    } else {
+      if (kind === 'page') put(data.pages, 'file', name + '.json', { ...value, file: name + '.json' })
+      if (kind === 'widget') put(data.widgets, 'name', name, { ...value, name })
+      if (kind === 'skin') put(data.skins, 'name', name, { name, css: value })
+      if (kind === 'settings') data.settings = value
+      if (kind === 'language') put(data.languages, 'code', name, { ...value, code: name })
+      if (kind === 'project') data.projects.find(p => p.name === name).show = value
+    }
   }
-
-  async function send(body) {
-    const r = await fetch('/builder/api', { method: 'POST', body: JSON.stringify(body) }).catch(e => e)
-    $('#error').textContent = r.ok ? '' : 'Not saved. ' + (r.status ? await r.text() : 'Is the server running?')
-    if (r.ok) { data = await r.json(); $('iframe').contentWindow.load?.() }
-    draw()
+  let line = Promise.resolve(), waiting = 0
+  const typed = new Map()
+  function send(body) {
+    flush(); here(body); draw()
+    return post(body)
+  }
+  function post(body) {
+    waiting++
+    return line = line.then(async () => {
+      try {
+        const r = await fetch('/builder/api', { method: 'POST', body: JSON.stringify(body) })
+        if (!r.ok) throw new Error(await r.text())
+        const now = await r.json()
+        error = ''
+        if (waiting === 1 && !typed.size) data = now
+      } catch (e) {
+        error = 'Not saved. ' + (e instanceof TypeError ? 'Is the panel running?' : e.message)
+        try { data = await (await fetch('/builder/api')).json() } catch {}
+      }
+      waiting--; draw(); frame.contentWindow.load?.(true)
+    })
   }
   const save = (kind, name, value) => send({ op: 'save', kind, name, data: value })
+  // While you type or pull a color, it is saved when you pause.
+  function type(kind, name, value) {
+    const body = { op: 'save', kind, name, data: value }, key = kind + name
+    here(body); draw()
+    clearTimeout(typed.get(key)?.timer)
+    typed.set(key, { body, timer: setTimeout(() => { typed.delete(key); post(body) }, 300) })
+  }
+  function flush() { for (const { body, timer } of typed.values()) { clearTimeout(timer); post(body) } typed.clear() }
+  addEventListener('pagehide', () => { for (const { body } of typed.values()) navigator.sendBeacon('/builder/api', JSON.stringify(body)) })
 
-  // The preview is loaded once. After that it turns and changes by itself, like the phone.
+  // The preview is the panel itself. It is loaded once, and then turns and changes like the phone does.
+  let shown = ''
   function preview() {
     const file = tab === 'Projects' && data.projects[project] ? 'project:' + data.projects[project].name : data.pages[page]?.file
     const hash = `page=${encodeURIComponent(file)}&skin=${encodeURIComponent((data.skins[skin]?.name || '') + '.css')}`
-    if (hash === shown) return
-    if (shown) $('iframe').contentWindow.location.hash = hash; else $('iframe').src = '/builder/preview#' + hash
+    if (hash !== shown) { if (shown) frame.contentWindow.location.replace('/builder/preview#' + hash); else frame.src = '/builder/preview#' + hash }
     shown = hash
+    mark()
   }
-  function fit() { $('iframe').style.transform = `scale(${$('.screen').clientWidth / 844})` }
-
-  function pagesTab() {
-    page = Math.min(page, data.pages.length - 1)
-    const p = data.pages[page], custom = p.file.endsWith('.js')
-    const move = step => {
-      const files = data.pages.map(x => x.file), to = page + step
-      if (to < 0 || to >= files.length) return
-      ;[files[page], files[to]] = [files[to], files[page]]; page = to
-      send({ op: 'order', data: files })
-    }
-    const list = el('div', { className: 'list' },
-      ...data.pages.map((x, i) => button(x.title, () => { page = i; picked = ''; draw() }, { className: i === page ? 'on' : '' })),
-      el('div', { className: 'line' }, button('New page', () => {
-        const n = String(data.pages.length + 1).padStart(2, '0')
-        page = data.pages.length
-        save('page', free(`${n}-page`, data.pages.map(x => bare(x.file))), { title: 'New page', widgets: [] })
-      }), button('↑', () => move(-1), { ariaLabel: 'Move page up' }), button('↓', () => move(1), { ariaLabel: 'Move page down' })))
-    if (custom) return [list, el('div'), el('div')]
-
-    const change = (changes) => save('page', bare(p.file), { title: p.title, widgets: p.widgets, ...changes })
-    const tiles = p.widgets.map((name, i) => {
-      const w = data.widgets.find(x => x.name === name) || { label: name }
-      const t = el('button', { type: 'button', className: 'tile' + (name === picked ? ' on' : ''), draggable: true,
-        onclick: () => { picked = name; draw() } }, w.icon ? icon(w.icon, w.box) : null, w.label)
-      t.ondragstart = e => e.dataTransfer.setData('text', i)
-      t.ondragover = e => e.preventDefault()
-      t.ondrop = e => {
-        e.preventDefault()
-        const widgets = [...p.widgets], [moved] = widgets.splice(Number(e.dataTransfer.getData('text')), 1)
-        widgets.splice(i, 0, moved); change({ widgets })
+  const inside = () => frame.contentDocument
+  function mark() {
+    const doc = inside()
+    if (!doc?.head) return
+    let s = doc.getElementById('picked')
+    if (!s) { s = doc.createElement('style'); s.id = 'picked'; doc.documentElement.append(s) }
+    s.textContent = tab !== 'Pages' ? '' : `[data-widget] { cursor: grab; } [data-widget]:hover { outline: 1px solid #ffffff55; outline-offset: 4px; border-radius: 6px !important; }
+      [data-widget].lifted { position: relative; z-index: 9; opacity: .8; }
+      [data-widget]:hover::after { content: ''; position: absolute; right: -2px; bottom: -2px; width: 12px; height: 12px; border: solid #fff; border-width: 0 3px 3px 0; border-radius: 0 0 5px 0; } [data-widget] { position: relative; }`
+      + (picked ? `[data-widget="${CSS.escape(picked)}"] { outline: 2px solid #fff !important; outline-offset: 4px; border-radius: 6px !important; }` : '')
+  }
+  // A page has 12 columns and 6 rows. A widget is moved by pulling it and resized by its corner, right in the preview.
+  const COLS = 12, ROWS = 6, hits = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
+  const sizes = { clock: [6, 2], date: [3, 2], cpu: [4, 3], gpu: [4, 3], ram: [4, 3], song: [7, 2], contributions: [12, 3], minute: [12, 1] }
+  const small = { cpu: [2, 1], gpu: [2, 1], ram: [2, 1], clock: [2, 1], song: [3, 1], contributions: [6, 2], minute: [2, 1] }
+  const least = name => small[data.widgets.find(w => w.name === name)?.show] || [1, 1]
+  // The free place nearest to where it wants to be, smaller if it has to.
+  function room(taken, [x, y, w, h], [minW, minH]) {
+    for (let cut = 0; cut < 12; cut++) {
+      const W = Math.max(minW, w - cut), H = Math.max(minH, h - Math.floor(cut / 2)); let best, far = 99
+      for (let r = 0; r + H <= ROWS; r++) for (let c = 0; c + W <= COLS; c++) {
+        const d = Math.hypot(c - x, r - y)
+        if (d < far && !taken.some(t => hits(t, [c, r, W, H]))) { best = [c, r, W, H]; far = d }
       }
-      return t
+      if (best) return best
+      if (W === minW && H === minH) return
+    }
+  }
+  // Puts a widget somewhere. Those in the way take its old place if they fit, or the nearest free one. Null when there is no room.
+  function put(layout, name, at) {
+    const next = Object.fromEntries(Object.entries(layout).map(([n, p]) => [n, { ...p }])), old = layout[name]?.at
+    const hit = Object.keys(next).filter(n => n !== name && hits(next[n].at, at)).sort((a, b) => next[b].at[2] * next[b].at[3] - next[a].at[2] * next[a].at[3])
+    const taken = [at, ...Object.entries(next).filter(([n]) => n !== name && !hit.includes(n)).map(([, p]) => p.at)]
+    for (const n of hit) {
+      const [, , w, h] = next[n].at, same = old && [old[0], old[1], w, h]
+      const spot = same && same[0] + w <= COLS && same[1] + h <= ROWS && !taken.some(t => hits(t, same)) ? same : room(taken, next[n].at, least(n))
+      if (!spot) return null
+      next[n].at = spot; taken.push(spot)
+    }
+    next[name] = { ...next[name], at }
+    return next
+  }
+  const cell = () => { const v = inside().querySelector('.page:not([style*="hidden"]) .widgets').getBoundingClientRect(), s = 28; return { left: v.left + s, top: v.top + 22, w: (v.width - 2 * s + 16) / COLS, h: (v.height - 42) / ROWS } }
+  // A page that arranges itself is measured as it looks, so nothing jumps when you start to move things.
+  function layoutNow() {
+    const p = data.pages[page]
+    if (p.layout) return p.layout
+    const g = cell(), out = {}, taken = []
+    const seen = p.widgets.map(name => {
+      const e = [...inside().querySelectorAll(`[data-widget="${CSS.escape(name)}"]`)].find(e => e.getClientRects().length && e.getBoundingClientRect().left > -5 && e.getBoundingClientRect().left < 840)
+      if (!e) return { name, at: [0, 0, ...(sizes[data.widgets.find(w => w.name === name)?.show] || [2, 1])] }
+      const r = e.getBoundingClientRect(), y = Math.max(0, Math.min(ROWS - 1, Math.round((r.top - g.top) / g.h))), x = Math.max(0, Math.min(COLS - 1, Math.round((r.left - g.left) / g.w)))
+      return { name, at: [x, y, Math.max(1, Math.min(COLS - x, Math.round((r.width + 16) / g.w))), Math.max(1, Math.min(ROWS - y, Math.round(r.height / g.h)))] }
     })
-    const rest = data.widgets.filter(w => !p.widgets.includes(w.name))
-    const full = p.widgets.length >= 8
-    const middle = el('div', {},
-      el('div', { className: 'grid' }, ...tiles),
-      el('h2', { textContent: full ? 'Page is full (8)' : 'Add to page' }),
-      el('div', { className: 'icons' }, ...(full ? [] : rest.map(w => button(w.label, () => { picked = w.name; change({ widgets: [...p.widgets, w.name] }) }))),
-        button('New widget', () => {
-          const name = free('widget', data.widgets.map(w => w.name))
-          picked = name
-          save('widget', name, { label: 'New widget', ...first(), open: 'https://' })
-            .then(() => full || change({ widgets: [...p.widgets, name] }))
-        })),
-      el('h2', { textContent: 'Page' }),
-      el('div', { className: 'line' }, input(p.title, title => change({ title }), { ariaLabel: 'Page name' }),
-        button('Delete page', () => confirm(`Delete the page ${p.title}?`) && send({ op: 'delete', kind: 'page', name: bare(p.file) }))))
-    return [list, middle, editor(p, change)]
+    for (const { name, at } of seen) { const spot = room(taken, at, [1, 1]); if (spot) { taken.push(spot); out[name] = { at: spot } } }
+    return out
   }
-  const first = () => { const i = Object.values(data.icons)[0]; return { icon: i.d, box: i.box } }
+  const ghost = $('ghost')
+  function aim(at, ok) {
+    ghost.hidden = !at
+    if (!at) return
+    const g = cell(), k = frame.parentElement.clientWidth / 844
+    ghost.className = ok ? '' : 'no'
+    ghost.style.cssText = `left: ${(g.left + at[0] * g.w - 6) * k}px; top: ${(g.top + at[1] * g.h) * k}px; width: ${(at[2] * g.w - 4) * k}px; height: ${at[3] * g.h * k}px`
+  }
+  frame.addEventListener('load', () => {
+    const win = frame.contentWindow
+    let held, done = 0
+    const at = e => tab === 'Pages' && data.pages[page]?.widgets && e.target.closest?.('[data-widget]')
+    const stop = e => { e.stopImmediatePropagation(); e.preventDefault() }
+    const corner = (w, e) => { const r = w.getBoundingClientRect(); return r.right - e.clientX < 22 && r.bottom - e.clientY < 22 }
+    win.addEventListener('pointerdown', e => {
+      const w = at(e)
+      if (!w || e.button) return
+      stop(e); held = { w, name: w.dataset.widget, x: e.clientX, y: e.clientY, size: corner(w, e) }
+      win.document.documentElement.setPointerCapture(e.pointerId)
+    }, true)
+    win.addEventListener('pointermove', e => {
+      if (!held) { const w = at(e); if (w) w.style.cursor = corner(w, e) ? 'nwse-resize' : ''; return }
+      stop(e)
+      const dx = e.clientX - held.x, dy = e.clientY - held.y
+      if (!held.layout) {
+        if (Math.hypot(dx, dy) < 6) return
+        held.layout = layoutNow(); held.from = held.layout[held.name]?.at
+        if (!held.from) { held = null; return }
+        picked = held.name; draw()
+      }
+      const g = cell(), [x, y, w, h] = held.from, cols = Math.round(dx / g.w), rows = Math.round(dy / g.h), [mw, mh] = least(held.name)
+      held.to = held.size ? [x, y, Math.max(mw, Math.min(COLS - x, w + cols)), Math.max(mh, Math.min(ROWS - y, h + rows))] : [Math.max(0, Math.min(COLS - w, x + cols)), Math.max(0, Math.min(ROWS - h, y + rows)), w, h]
+      if (!held.size) { held.w.classList.add('lifted'); held.w.style.transform = `translate(${dx}px, ${dy}px)` }
+      held.next = put(held.layout, held.name, held.to); aim(held.to, held.next)
+    }, true)
+    const drop = e => {
+      if (!held) return
+      stop(e)
+      const { w, name, from, to, next } = held
+      held = null; done = performance.now(); w.classList.remove('lifted'); w.style.transform = ''; aim()
+      if (e.type === 'pointercancel') return
+      if (!from) { picked = name; return draw() }
+      if (next && String(to) !== String(from)) change({ layout: next })
+    }
+    win.addEventListener('pointerup', drop, true); win.addEventListener('pointercancel', drop, true)
+    win.addEventListener('click', e => { if (at(e) || performance.now() - done < 80) stop(e); else if (picked) { picked = ''; draw() } }, true)
+    win.addEventListener('dragstart', e => e.preventDefault())
+    win.addEventListener('keydown', key)
+    win.addEventListener('turned', e => {
+      const i = data.pages.findIndex(p => p.file === e.detail)
+      if (tab === 'Pages' && i >= 0 && i !== page) { page = i; picked = ''; draw() }
+    })
+    mark()
+  })
+  // Arrow keys move the picked widget, and with Shift they resize it.
+  function key(e) {
+    if (e.key === 'Escape' && picked) { picked = ''; return draw() }
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
+    if (!d || !picked || tab !== 'Pages' || /^(INPUT|SELECT)$/.test(e.target.tagName)) return
+    e.preventDefault()
+    const layout = layoutNow(), p = layout[picked]
+    if (!p) return
+    const at = p.at.map((v, i) => v + (e.shiftKey ? (i > 1 ? d[i - 2] : 0) : i < 2 ? d[i] : 0)), [mw, mh] = least(picked)
+    if (at[0] < 0 || at[1] < 0 || at[2] < mw || at[3] < mh || at[0] + at[2] > COLS || at[1] + at[3] > ROWS) return
+    const next = put(layout, picked, at)
+    if (next) change({ layout: next })
+  }
+  function fit() { frame.style.transform = `scale(${frame.parentElement.clientWidth / 844})` }
+  addEventListener('resize', fit)
 
-  function editor(p, change) {
-    const w = data.widgets.find(x => x.name === picked)
-    if (!w || !p.widgets.includes(picked)) return el('div')
-    const { name, do: _do, key, open, minutes, show, ...look } = w
-    const type = ['do', 'key', 'open', 'minutes', 'show'].find(k => w[k] !== undefined) || 'open'
-    const update = changes => save('widget', name, { ...w, ...changes })
-    const retype = (t, v) => save('widget', name, { ...look, [t]: v })
-    const start = { do: 'mute', key: 'win+d', open: 'https://', minutes: 5, show: 'clock' }
-    const value = type === 'do' ? select(w.do, [['mute', 'Mute'], ['mic', 'Mute mic'], ['play', 'Play / pause'], ['next', 'Next'], ['prev', 'Previous'], ['volup', 'Volume up'], ['voldown', 'Volume down'], ['lock', 'Lock PC']], v => update({ do: v }))
-      : type === 'show' ? select(w.show, [['clock', 'Time'], ['date', 'Date'], ['cpu', 'Processor'], ['gpu', 'Graphics'], ['ram', 'Memory'], ['song', 'Now playing'], ['contributions', 'GitHub days'], ['today', 'GitHub today'], ['streak', 'GitHub streak'], ['year', 'GitHub total'], ['prs', 'GitHub pull requests']], v => update({ show: v }))
-      : type === 'minutes' ? input(w.minutes, v => update({ minutes: Math.max(1, Number(v) || 1) }), { type: 'number', min: 1 })
-      : input(w[type], v => update({ [type]: v }))
-    const icons = el('div', { className: 'icons' }, ...Object.entries(data.icons).map(([n, i]) =>
-      el('button', { type: 'button', title: n, ariaLabel: n, className: i.d === w.icon ? 'on' : '', onclick: () => update({ icon: i.d, box: i.box }) }, icon(i.d, i.box))))
-    return el('div', {},
-      field('Name', input(w.label, label => update({ label }))),
-      field('Does', select(type, [['open', 'Opens'], ['key', 'Presses keys'], ['do', 'Controls'], ['minutes', 'Timer (minutes)'], ['show', 'Shows']], t => retype(t, start[t]))),
-      field('Value', value),
-      type !== 'show' && field('Icon', icons),
-      el('div', { className: 'line' },
-        button('Remove', () => change({ widgets: p.widgets.filter(x => x !== name) })),
-        button('Delete', () => confirm(`Delete the widget ${w.label} from every page?`) && send({ op: 'delete', kind: 'widget', name }))))
+  // Pages
+  const change = changes => { const { file, ...now } = data.pages[page]; return save('page', bare(file), { ...now, ...changes }) }
+  const widget = () => data.widgets.find(w => w.name === picked)
+  function move(from, to) {
+    const files = data.pages.map(p => p.file)
+    if (to < 0 || to >= files.length || to === from) return
+    files.splice(to, 0, ...files.splice(from, 1)); page = to
+    send({ op: 'order', data: files })
+  }
+  function pageStrip() {
+    return [data.pages.map((p, i) => {
+      const b = button(p.title, () => { if (!b.moved) { page = i; picked = ''; draw() } }, { className: i === page ? 'on' : '' })
+      let x
+      b.onpointerdown = e => { x = e.clientX; b.moved = false }
+      b.onpointermove = e => {
+        if (x === undefined || !e.buttons || (!b.moved && Math.abs(e.clientX - x) < 6)) return
+        if (!b.moved) { b.moved = true; b.setPointerCapture(e.pointerId); b.classList.add('held') }
+        const to = document.elementsFromPoint(e.clientX, e.clientY).find(o => o !== b && o.parentElement === b.parentElement && o.dataset.page)
+        if (to) { const all = [...b.parentElement.children]; to[all.indexOf(b) < all.indexOf(to) ? 'after' : 'before'](b) }
+      }
+      b.onpointerup = () => { x = undefined; if (b.moved) { b.classList.remove('held'); const to = [...b.parentElement.children].indexOf(b); move(i, to) } }
+      b.dataset.page = '1'
+      return b
+    }), button('+', () => {
+      const name = free(`${String(data.pages.length + 1).padStart(2, '0')}-page`, data.pages.map(p => bare(p.file)))
+      here({ op: 'save', kind: 'page', name, data: { title: 'New page', widgets: [] } })
+      page = data.pages.findIndex(p => p.file === name + '.json'); picked = ''
+      save('page', name, { title: 'New page', widgets: [] })
+    }, { ariaLabel: 'New page' })]
+  }
+  const GITHUB = ['contributions', 'today', 'streak', 'year', 'prs']
+  const kinds = [['Shows', w => w.show && !GITHUB.includes(w.show)], ['GitHub', w => GITHUB.includes(w.show)], ['Controls', w => w.do || w.key], ['Timers', w => w.minutes], ['Opens', w => w.open !== undefined]]
+  function pageMiddle() {
+    const p = data.pages[page]
+    if (!p.widgets) return []
+    const full = p.layout ? !room(Object.values(p.layout).map(x => x.at), [0, 0, 1, 1], [1, 1]) : p.widgets.length >= 8, rest = data.widgets.filter(w => !p.widgets.includes(w.name))
+    const add = name => {
+      const p = data.pages[page], w = data.widgets.find(w => w.name === name)
+      picked = name
+      const spot = p.layout && room(Object.values(p.layout).map(x => x.at), [0, 0, ...(sizes[w.show] || (w.show ? [3, 2] : [2, 1]))], [1, 1])
+      change({ widgets: [...p.widgets, name], ...spot && { layout: { ...p.layout, [name]: { at: spot } } } })
+    }
+    if (full) return el('h2', { textContent: 'The page is full. Make something smaller or remove it to add more.' })
+    return [kinds.map(([title, is]) => {
+      const some = rest.filter(is)
+      return some.length ? [el('h2', { textContent: title }), el('div', { className: 'row' }, some.map(w => el('button', { type: 'button', className: 'chip', onclick: () => add(w.name) }, w.icon && icon(w.icon, w.box), w.label)))] : []
+    }), el('h2', { textContent: 'Your own' }), button('New widget', () => {
+      const name = free('widget', data.widgets.map(w => w.name)), i = Object.values(data.icons)[0]
+      save('widget', name, { label: 'New widget', icon: i.d, box: i.box, open: 'https://' }); add(name)
+    })]
+  }
+  const METER = [['curve', 'Number and curve'], ['number', 'Number'], ['bar', 'Bar'], ['ring', 'Ring']]
+  const typeOf = w => ['do', 'key', 'open', 'minutes', 'show'].find(k => w[k] !== undefined) || 'open'
+  function pageSide() {
+    const p = data.pages[page], w = widget()
+    if (!p.widgets) return []
+    if (!w || !p.widgets.includes(picked)) return [
+      field('Page name', input(p.title, title => { const { file, ...now } = data.pages[page]; type('page', bare(file), { ...now, title }) })),
+      field('Background', select(p.field || '', [['', 'Same as the others'], ['waves', 'Waves'], ['lines', 'Contour lines'], ['stars', 'Stars'], ['off', 'Off']], v => change({ field: v || undefined }))),
+      p.layout && button('Arrange by itself', () => change({ layout: undefined }), { disabled: p.widgets.length > 8 }), ' ',
+      button('Delete page', () => confirm(`Delete the page ${data.pages[page].title}?`) && send({ op: 'delete', kind: 'page', name: bare(data.pages[page].file) }))]
+    const name = w.name, kind = typeOf(w), start = { do: 'mute', key: 'win+d', open: 'https://', minutes: 5, show: 'clock' }
+    const clean = () => { const { name: _, ...now } = widget(); return now }
+    const set = changes => save('widget', name, { ...clean(), ...changes }), write = changes => type('widget', name, { ...clean(), ...changes })
+    const retype = t => { const { do: a, key, open, minutes, show, ...look } = clean(); save('widget', name, { ...look, [t]: start[t] }) }
+    const value = kind === 'do' ? select(w.do, [['mute', 'Mute'], ['mic', 'Mute mic'], ['play', 'Play / pause'], ['next', 'Next'], ['prev', 'Previous'], ['volup', 'Volume up'], ['voldown', 'Volume down'], ['lock', 'Lock PC']], v => set({ do: v }))
+      : kind === 'show' ? select(w.show, [['clock', 'Time'], ['date', 'Date'], ['cpu', 'Processor'], ['gpu', 'Graphics'], ['ram', 'Memory'], ['song', 'Now playing'], ['minute', 'Minute line'], ['contributions', 'GitHub days'], ['today', 'GitHub today'], ['streak', 'GitHub streak'], ['year', 'GitHub total'], ['prs', 'GitHub pull requests']], v => set({ show: v }))
+      : kind === 'minutes' ? input(w.minutes, v => write({ minutes: Math.max(1, Number(v) || 1) }), { type: 'number', min: 1 })
+      : input(w[kind], v => write({ [kind]: v }))
+    // How it looks on this page. Choosing something fixes the page's layout, as moving does.
+    const mine = p.layout?.[name] || {}, dress = changes => { const layout = layoutNow(); if (layout[name]) change({ layout: { ...layout, [name]: { ...layout[name], ...changes } } }) }
+    const looks = { clock: [['plain', 'Time only'], ['number', 'With its name']], date: [['number', 'Large day'], ['text', 'Whole date']], song: [['side', 'Cover and text'], ['text', 'Text'], ['cover', 'Cover']],
+      cpu: METER, gpu: METER, ram: METER }[w.show] || (w.show ? null : [['both', 'Icon and name'], ['icon', 'Icon'], ['name', 'Name']])
+    const color = input(mine.color || '#ececec', v => { const e = inside().querySelector(`[data-widget="${CSS.escape(name)}"]`); e?.style.setProperty('--text', v); clearTimeout(color.wait); color.wait = setTimeout(() => dress({ color: v }), 300) }, { type: 'color' })
+    return [looks && field('Look', select(mine.look || looks[0][0], looks, look => dress({ look }))),
+      !['contributions', 'minute'].includes(w.show) && field('Side', select(mine.align || '', [['', 'Left'], ['center', 'Middle'], ['right', 'Right']], align => dress({ align: align || undefined }))),
+      field('Color', color), mine.color && el('div', { style: 'margin: -4px 0 12px' }, button('Color from the skin', () => dress({ color: undefined }))),
+      field('Name', input(w.label, label => write({ label }))),
+      field('Does', select(kind, [['open', 'Opens'], ['key', 'Presses keys'], ['do', 'Controls'], ['minutes', 'Timer'], ['show', 'Shows']], retype)),
+      field({ open: 'Address or program', key: 'Keys', do: 'What', minutes: 'Minutes', show: 'What' }[kind], value),
+      kind !== 'show' && el('div', { className: 'icons' }, Object.entries(data.icons).map(([n, i]) => el('button', { type: 'button', title: n, ariaLabel: n, className: i.d === w.icon ? 'on' : '', onclick: () => set({ icon: i.d, box: i.box }) }, icon(i.d, i.box)))),
+      el('div', { className: 'row', style: 'margin-top: 14px' },
+        button('Remove from page', () => { const gone = picked; picked = ''; const p = data.pages[page], { [gone]: _, ...layout } = p.layout || {}; change({ widgets: p.widgets.filter(x => x !== gone), ...p.layout && { layout } }) }),
+        button('Delete', () => { if (confirm(`Delete the widget ${widget().label} from every page?`)) { picked = ''; send({ op: 'delete', kind: 'widget', name }) } }))]
   }
 
-  function skinsTab() {
-    skin = Math.min(skin, data.skins.length - 1)
+  // Skins
+  const COLORS = [['bg', 'Background'], ['text', 'Text'], ['dim', 'Quiet text'], ['track', 'Bars'], ['line', 'Line and dots'], ['hot', 'Warning']]
+  const find = key => new RegExp(`(--${key}:\\s*)(#[0-9a-fA-F]+)`)
+  const colorIn = (css, key) => { const c = css.match(find(key))?.[2] || '#000000'; return c.length === 4 ? '#' + [...c.slice(1)].map(x => x + x).join('') : c.slice(0, 7) }
+  function skinStrip() {
+    return [data.skins.map((s, i) => {
+      const sample = el('i', { textContent: '12' }); sample.style.cssText = `background: ${colorIn(s.css, 'bg')}; color: ${colorIn(s.css, 'text')}; border-color: ${colorIn(s.css, 'line')}; box-shadow: 0 0 0 1px #444`
+      return el('button', { type: 'button', className: 'swatch' + (i === skin ? ' on' : ''), onclick: () => { skin = i; draw() } }, sample, plain(s.name))
+    }), button('Copy', () => {
+      const s = data.skins[skin], name = free(`${String(data.skins.length + 1).padStart(2, '0')}-${plain(s.name)}-copy`, data.skins.map(x => x.name))
+      here({ op: 'save', kind: 'skin', name, data: s.css }); skin = data.skins.findIndex(x => x.name === name); save('skin', name, s.css)
+    })]
+  }
+  function skinMiddle() {
     const s = data.skins[skin]
-    const colors = [['bg', 'Background'], ['text', 'Text'], ['dim', 'Quiet text'], ['tile', 'Tiles'], ['track', 'Bars'], ['line', 'Line'], ['hot', 'Warning']]
-    const list = el('div', { className: 'list' },
-      ...data.skins.map((x, i) => button(x.name.replace(/^\d+-/, ''), () => { skin = i; draw() }, { className: i === skin ? 'on' : '' })),
-      button('Copy skin', () => {
-        const name = free(`${String(data.skins.length + 1).padStart(2, '0')}-${s.name.replace(/^\d+-/, '')}-copy`, data.skins.map(x => x.name))
-        skin = data.skins.length; save('skin', name, s.css)
-      }))
-    const fields = el('div', { className: 'grid' }, ...colors.map(([key, name]) => {
-      const at = new RegExp(`(--${key}:\\s*)(#[0-9a-fA-F]+)`), found = s.css.match(at)?.[2] || '#000000'
-      const long = found.length === 4 ? '#' + [...found.slice(1)].map(c => c + c).join('') : found
-      return field(name, input(long, v => save('skin', s.name, s.css.replace(at, (_, a) => a + v)), { type: 'color' }))
-    }))
-    return [list, fields, el('div', {}, button('Delete skin', () => confirm(`Delete the skin ${s.name}?`) && send({ op: 'delete', kind: 'skin', name: s.name })))]
+    return el('div', { className: 'colors' }, COLORS.map(([key, title]) => field(title, input(colorIn(s.css, key), v => {
+      const now = data.skins[skin], css = find(key).test(now.css) ? now.css.replace(find(key), (_, a) => a + v) : now.css + `\n:root { --${key}: ${v}; }\n`
+      const style = inside()?.getElementById('skin'); if (style) style.textContent = css // Shows before it is saved.
+      type('skin', now.name, css)
+    }, { type: 'color' }))))
   }
+  const skinSide = () => data.skins.length > 1 && button('Delete skin', () => { const s = data.skins[skin]; if (confirm(`Delete the skin ${s.name}?`)) send({ op: 'delete', kind: 'skin', name: s.name }) })
 
-  function settingsTab() {
-    const { settings, languages, fonts } = data
-    const set = changes => { return save('settings', 'settings', { ...settings, ...changes }) }
-    const lang = languages.find(l => l.code === settings.language) || languages.find(l => l.code === 'en')
-    const known = languages.find(l => l.code === 'en').words
-    const edit = changes => { save('language', lang.code, { ...lang, ...changes }) }
-    const own = fonts.find(f => f.own && f.id === settings[fontFor])
-    // Every font is shown as it looks. The ones on the iPhone may look different on this computer.
-    const tile = (id, name, css, group) => el('button', { type: 'button', className: 'font' + ((settings[fontFor] || '') === id ? ' on' : ''), title: name, onclick: () => set({ [fontFor]: id }) },
-      el('b', { textContent: fontFor === 'numbers' ? '09:41' : 'Aa Åö', style: `font-family: ${(css || 'inherit').replace(/"/g, "'")}` }), el('small', { textContent: name }))
-    const picker = el('div', { className: 'fonts', onscroll: () => { fontsAt = picker.scrollTop } }, tile('', fontFor === 'numbers' ? 'Same as the text' : 'From the skin'),
-      ...[...new Set(fonts.map(f => f.group))].flatMap(g => [el('h2', { textContent: g }), ...fonts.filter(f => f.group === g).map(f => tile(f.id, f.name, f.css))]))
-    setTimeout(() => { picker.scrollTop = fontsAt })
-    $('#faces').textContent = fonts.flatMap(f => (f.faces || []).map(x => `@font-face { font-family: "${f.id}"; src: url("/builder/preview/fonts/${x.file}"); font-weight: ${x.weight} }`)).join('\n')
+  // Fonts. One group is shown at a time, so only its files are fetched.
+  const setting = changes => save('settings', 'settings', { ...data.settings, ...changes })
+  function fontStrip() {
+    const half = (id, name) => button(name, () => { fontFor = id; group = ''; draw() }, { className: fontFor === id ? 'on' : '' })
     const file = el('input', { type: 'file', accept: '.woff2,.woff,.ttf,.otf', hidden: true, onchange: () => {
       const f = file.files[0], reader = new FileReader()
-      const type = f.name.split('.').pop().toLowerCase(), name = `${free(bare(f.name.slice(0, -type.length - 1)), [])}.${type}`
-      reader.onload = () => send({ op: 'save', kind: 'font', name, data: reader.result.split(',')[1] }).then(() => data.fonts.some(x => x.id === name) && set({ [fontFor]: name }))
+      if (!f) return
+      const ext = f.name.split('.').pop().toLowerCase(), name = `${free(f.name.slice(0, -ext.length - 1), [])}.${ext}`
+      reader.onload = () => send({ op: 'save', kind: 'font', name, data: reader.result.split(',')[1] }).then(() => { if (data.fonts.some(x => x.id === name)) { group = 'Yours'; setting({ [fontFor]: name }) } })
       reader.readAsDataURL(f)
     } })
-    const half = (id, name) => button(name, () => { fontFor = id; draw() }, { className: fontFor === id ? 'on' : '' })
-    return [
-      el('div', {},
-        field('Weight of large text', select(settings.weight || '', [['', 'From the skin'], ['200', 'Extra light'], ['300', 'Light'], ['400', 'Regular'], ['500', 'Medium'], ['600', 'Semibold'], ['700', 'Bold'], ['800', 'Extra bold']], weight => set({ weight }))),
-        field('Background', select(settings.field || '', [['', 'Waves'], ['lines', 'Contour lines'], ['stars', 'Stars'], ['off', 'Off']], v => set({ field: v }))),
-        field('Language', select(lang.code, languages.map(l => [l.code, l.name]), language => set({ language }))),
-        field('Red at night', select(settings.night || '', [['', 'Never'], ['20-7', '20 to 7'], ['21-7', '21 to 7'], ['22-7', '22 to 7'], ['23-8', '23 to 8'], ['0-24', 'Always']], night => set({ night }))),
-        button(words ? 'Close words' : 'Edit words', () => { words = !words; draw() }),
-        words && el('div', { className: 'words single' }, ...Object.keys(known).map(w => field(w, input(lang.words[w] ?? w, v => edit({ words: { ...lang.words, [w]: v || w } }))))),
-        words && field('Language name', input(lang.name, name => edit({ name }))),
-        words && field('Language code', input(lang.locale, locale => edit({ locale }))),
-        words && el('div', { className: 'line' },
-          button('Copy language', () => {
-            const code = free(lang.code, languages.map(l => l.code))
-            save('language', code, { ...lang, name: lang.name + ' 2' }).then(() => set({ language: code }))
-          }),
-          lang.code !== 'en' && button('Delete', () => confirm(`Delete the language ${lang.name}?`) && set({ language: 'en' }).then(() => send({ op: 'delete', kind: 'language', name: lang.code }))))),
-      el('div', { className: 'wide' },
-        el('div', { className: 'line' }, half('numbers', 'Large numbers'), half('font', 'Text'), button('Add font file', () => file.click()), own && button('Delete file', () => confirm(`Delete the font ${own.name}?`)
-          && set({ font: settings.font === own.id ? '' : settings.font, numbers: settings.numbers === own.id ? '' : settings.numbers }).then(() => send({ op: 'delete', kind: 'font', name: own.id }))), file),
-        picker)]
+    const weight = select(data.settings.weight || '', [['', 'Weight from the skin'], ['200', 'Extra light'], ['300', 'Light'], ['400', 'Regular'], ['500', 'Medium'], ['600', 'Semibold'], ['700', 'Bold'], ['800', 'Extra bold']], weight => setting({ weight }))
+    weight.ariaLabel = weight.name = 'Weight'
+    return [half('numbers', 'Large numbers'), half('font', 'Text'), el('span', { className: 'gap' }), fontFor === 'numbers' && weight, button('Add font file', () => file.click()), file]
+  }
+  function fontMiddle() {
+    const { fonts, settings } = data, now = settings[fontFor] || '', groups = [...new Set(fonts.map(f => f.group))], own = fonts.find(f => f.own && f.id === now)
+    const tile = (id, name, css) => el('button', { type: 'button', className: 'font' + (now === id ? ' on' : ''), onclick: () => setting({ [fontFor]: id }) },
+      el('b', { textContent: fontFor === 'numbers' ? '09:41' : 'Aa Åö', style: `font-family: ${(css || 'inherit').replace(/"/g, "'")}` }), el('small', { textContent: name }))
+    return [el('div', { className: 'row' }, groups.map(g => button(g, () => { group = g; draw() }, { className: g === group ? 'on' : '' })),
+        own && button('Delete file', () => { if (confirm(`Delete the font ${own.name}?`)) { setting({ font: settings.font === own.id ? '' : settings.font, numbers: settings.numbers === own.id ? '' : settings.numbers }); send({ op: 'delete', kind: 'font', name: own.id }) } })),
+      el('div', { className: 'fonts' }, tile('', fontFor === 'numbers' ? 'Same as the text' : 'From the skin'), fonts.filter(f => f.group === group).map(f => tile(f.id, f.name, f.css)))]
   }
 
-  function draw() {
-    $('nav').replaceChildren(...['Pages', 'Projects', 'Skins', 'Settings'].map(t => button(t, () => { tab = t; draw() }, { className: t === tab ? 'on' : '' })))
-    const columns = { Pages: pagesTab, Projects: projectsTab, Skins: skinsTab, Settings: settingsTab }[tab]()
-    $('main').replaceChildren(el('div', { className: 'cols' }, ...columns))
-    preview(); fit()
+  // Projects and settings
+  const projectStrip = () => data.projects.map((p, i) => button(p.title, () => { project = i; draw() }, { className: i === project ? 'on' : '' }))
+  function projectMiddle() {
+    const p = data.projects[project]
+    return p && el('div', { className: 'narrow' }, field('Show on the phone', select(p.show, [['auto', 'While it is active'], ['always', 'Always'], ['never', 'Never']], show => save('project', p.name, show))))
   }
-  addEventListener('resize', fit)
-  fetch('/builder/api').then(r => r.json()).then(d => { data = d; draw() })
+  const language = () => data.languages.find(l => l.code === data.settings.language) || data.languages.find(l => l.code === 'en')
+  function settingsMiddle() {
+    const s = data.settings, lang = language(), known = data.languages.find(l => l.code === 'en').words
+    const edit = changes => { const { code, ...now } = language(); type('language', code, { ...now, ...changes }) }
+    return [el('div', { className: 'colors', style: 'grid-template-columns: repeat(auto-fill, minmax(190px, 1fr))' },
+      field('Background', select(s.field || '', [['', 'Waves'], ['lines', 'Contour lines'], ['stars', 'Stars'], ['off', 'Off']], field => setting({ field }))),
+      field('Language', select(lang.code, data.languages.map(l => [l.code, l.name]), language => setting({ language }))),
+      field('Red at night', select(s.night || '', [['', 'Never'], ['20-7', '20 to 7'], ['21-7', '21 to 7'], ['22-7', '22 to 7'], ['23-8', '23 to 8'], ['0-24', 'Always']], night => setting({ night }))),
+      field('Announce new projects', select(s.announce || '', [['', 'Yes'], ['off', 'No']], announce => setting({ announce })))),
+      el('div', { className: 'row' }, button(words ? 'Close words' : 'Edit words', () => { words = !words; draw() }),
+        words && button('Copy language', () => {
+          const { code, ...now } = language(), next = free(code, data.languages.map(l => l.code))
+          save('language', next, { ...now, name: now.name + ' 2' }); setting({ language: next })
+        }),
+        words && lang.code !== 'en' && button('Delete language', () => { if (confirm(`Delete the language ${language().name}?`)) { const { code } = language(); setting({ language: 'en' }); send({ op: 'delete', kind: 'language', name: code }) } })),
+      words && el('div', { className: 'words' }, field('Language name', input(lang.name, name => edit({ name }))), field('Language code', input(lang.locale, locale => edit({ locale }))),
+        Object.keys(known).map(w => field(w, input(lang.words[w] ?? w, v => edit({ words: { ...language().words, [w]: v || w } })))))]
+  }
+
+  // A part is made again only when what it shows has changed. Text you are typing is left out of the key, so the field stays yours.
+  const keys = {}
+  function part(id, key, make) {
+    key = JSON.stringify([tab, key])
+    if (keys[id] === key) return
+    keys[id] = key
+    const host = $(id), name = host.contains(document.activeElement) && document.activeElement.name
+    host.replaceChildren(...[make()].flat(Infinity).filter(Boolean))
+    if (name) host.querySelector(`[name="${CSS.escape(name)}"]`)?.focus()
+  }
+  function draw() {
+    page = Math.max(0, Math.min(page, data.pages.length - 1)); skin = Math.min(skin, data.skins.length - 1); project = Math.max(0, Math.min(project, data.projects.length - 1))
+    if (!data.fonts.some(f => f.group === group)) group = (data.fonts.find(f => f.id === data.settings[fontFor]) || data.fonts.find(f => !f.own) || data.fonts[0]).group
+    part('nav', '', () => ['Pages', 'Projects', 'Skins', 'Fonts', 'Settings'].map(t => button(t, () => { tab = t; draw() }, { className: t === tab ? 'on' : '' })))
+    part('note', [error, data.old], () => error ? [error] : data.old === true ? ['The panel has been updated.', button('Restart', restart)] : data.old === undefined ? ['The panel is running an older version and needs a restart.'] : [])
+    const p = data.pages[page], w = widget(), s = data.settings
+    if (tab === 'Pages') {
+      part('strip', [page, data.pages.map(p => [p.file, p.title])], pageStrip)
+      part('middle', [p.file, p.widgets, p.layout, data.widgets.map(({ label, open, key, minutes, ...w }) => [w, typeof open, typeof key, typeof minutes, p.widgets?.includes(w.name) ? 0 : label])], pageMiddle)
+      part('side', [p.file, w && p.widgets?.includes(picked) ? [picked, typeOf(w), w.do, w.show, w.icon, p.layout?.[picked]?.look, p.layout?.[picked]?.align, !!p.layout?.[picked]?.color] : [!!p.layout, p.field, p.widgets?.length]], pageSide)
+    } else if (tab === 'Skins') {
+      part('strip', [skin, data.skins], skinStrip); part('middle', data.skins[skin].name, skinMiddle); part('side', [data.skins[skin].name, data.skins.length], skinSide)
+    } else if (tab === 'Fonts') {
+      const css = data.fonts.flatMap(f => (f.faces || []).map(x => `@font-face { font-family: "${f.id}"; src: url("/builder/preview/fonts/${x.file}"); font-weight: ${x.weight} }`)).join('\n')
+      if ($('faces').textContent !== css) $('faces').textContent = css
+      part('strip', [fontFor, s.weight], fontStrip); part('middle', [fontFor, group, s[fontFor], s.font, data.fonts.length], fontMiddle); part('side', '', () => [])
+    } else if (tab === 'Projects') {
+      part('strip', [project, data.projects.map(p => p.title)], projectStrip); part('middle', data.projects[project] && [data.projects[project].name, data.projects[project].show], projectMiddle); part('side', '', () => [])
+    } else {
+      part('strip', '', () => []); part('middle', [s, words, language().code, data.languages.length], settingsMiddle); part('side', '', () => [])
+    }
+    document.querySelector('main').style.gridTemplateColumns = tab === 'Pages' || tab === 'Skins' ? '' : '1fr'
+    preview()
+  }
+  async function restart() {
+    $('note').textContent = 'Restarting…'
+    await fetch('/builder/api', { method: 'POST', body: JSON.stringify({ op: 'restart' }) }).catch(() => {})
+    for (let i = 0; i < 40; i++) {
+      await new Promise(r => setTimeout(r, 500))
+      try { if ((await (await fetch('/builder/api')).json()).old === false) return location.reload() } catch {}
+    }
+    $('note').textContent = 'The panel did not start again.'
+  }
+  addEventListener('keydown', key)
+  fetch('/builder/api').then(r => r.json()).then(d => { data = d; fit(); draw() })
 </script>
 </html>

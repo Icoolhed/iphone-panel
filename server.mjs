@@ -7,7 +7,7 @@ import { randomBytes, createHash } from 'node:crypto'
 import { local, fonts, builder as makeBuilder } from './builder.mjs'
 import { projects as makeProjects } from './projects.mjs'
 import github from './github.mjs'
-import { execFile, spawn } from 'node:child_process'
+import { execFile, spawn, spawnSync } from 'node:child_process'
 import readline from 'node:readline'
 import { fileURLToPath } from 'node:url'
 
@@ -53,9 +53,10 @@ function readGpu() {
     })
 }
 
-let helper
-function startHelper() {
-  helper = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(dir, 'helper.ps1')],
+// One helper reads and one presses, so a button never waits for a slow answer from a music player.
+let helper, hands
+function start(use) {
+  const helper = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(dir, 'helper.ps1')],
     { windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'] })
   helper.stdin.on('error', () => {})
   readline.createInterface({ input: helper.stdout }).on('line', line => {
@@ -70,9 +71,15 @@ function startHelper() {
       }
     } catch {}
   })
-  helper.on('exit', () => setTimeout(startHelper, 5000))
+  helper.on('exit', () => setTimeout(start, 5000, use))
+  use(helper)
 }
-startHelper()
+start(h => { helper = h }); start(h => { hands = h })
+// Players need a moment before they tell that something changed.
+function act(line) {
+  hands.stdin.write(line + '\n')
+  for (const ms of [60, 250, 600, 1200]) setTimeout(() => helper.stdin.write('now\n'), ms)
+}
 
 // Reads the computer only while a panel is open.
 setInterval(() => {
@@ -95,7 +102,13 @@ setInterval(async () => {
   try { state.github = await github() } catch (e) { githubNext = Date.now() + 60000; console.error('github:', e.message.split('\n')[0]) }
 }, 2000)
 
-const builder = makeBuilder(dir, projects)
+// Hands over to a fresh copy of itself, but only if the new code can be read.
+const builder = makeBuilder(dir, projects, () => {
+  if (fs.readdirSync(dir).some(f => f.endsWith('.mjs') && spawnSync(process.execPath, ['--check', path.join(dir, f)], { windowsHide: true }).status)) return console.error('restart: the new code has an error')
+  for (const h of [helper, hands]) { h.removeAllListeners('exit'); h.kill() }
+  server.close(() => { spawn(process.execPath, process.argv.slice(1), { cwd: process.cwd(), env: process.env, detached: true, windowsHide: true, stdio: 'ignore' }).unref(); process.exit() })
+  setTimeout(() => server.closeAllConnections(), 200)
+})
 
 // Everything the panel shows is read from these files on every request, so changes show up by themselves.
 const at = (...p) => path.join(dir, ...p)
@@ -119,13 +132,19 @@ function config(preview) {
     widgets: list('widgets', '.json').map(f => ({ label: 'Error in ' + f, ...json('widgets/' + f), name: f.slice(0, -5) })),
   }
 }
-const version = preview => sum(JSON.stringify(config(preview)))
+// Kept for a moment, because the phone asks often right after a press.
+const versions = {}
+function version(preview) {
+  const v = versions[preview]
+  if (v && Date.now() - v.at < 700) return v.sum
+  return (versions[preview] = { sum: sum(JSON.stringify(config(preview))), at: Date.now() }).sum
+}
 
 // A widget is a JSON file. The phone only sends its name, so it can only run what is on disk.
 function press(name) {
-  const w = config().widgets.find(w => encodeURIComponent(w.name) === name)
+  const file = list('widgets', '.json').find(f => encodeURIComponent(f.slice(0, -5)) === name), w = file && json('widgets/' + file)
   const line = !w ? '' : w.do ? w.do : w.key ? 'key ' + w.key : w.open ? 'open ' + w.open : ''
-  if (line) helper.stdin.write(String(line).replace(/[\r\n]/g, '') + '\nnow\n')
+  if (line) act(String(line).replace(/[\r\n]/g, ''))
   return !!line
 }
 
@@ -165,15 +184,15 @@ function panel(req, res, preview, what, arg) {
     if (face) return media(req, res, at('fonts', face.path))
   }
   if (req.method === 'POST' && preview) return send(res, 204, 'text/plain')
-  if (req.method === 'POST' && what === 'do' && commands.has(arg)) { helper.stdin.write(arg + '\nnow\n'); return send(res, 204, 'text/plain') }
+  if (req.method === 'POST' && what === 'do' && commands.has(arg)) { act(arg); return send(res, 204, 'text/plain') }
   if (req.method === 'POST' && what === 'widget' && press(arg)) return send(res, 204, 'text/plain')
   send(res, 404, 'text/plain', 'Not found')
 }
 
-http.createServer((req, res) => {
+const server = http.createServer((req, res) => {
   const [, first, second, ...rest] = new URL(req.url, 'http://x').pathname.split('/')
   if (first === 'k' && second === KEY) return panel(req, res, false, ...rest)
-  if (first === 'builder' && local(req)) return second === 'preview' ? panel(req, res, true, ...rest) : builder(req, res, second)
+  if (first === 'builder' && local(req)) return second === 'preview' ? panel(req, res, true, ...rest) : (delete versions.true, builder(req, res, second))
   send(res, 404, 'text/plain', 'Not found')
 }).listen(PORT, HOST, () => {
   const ip = Object.entries(os.networkInterfaces()).flatMap(([n, a]) => a.map(x => ({ n, ...x })))

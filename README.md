@@ -22,11 +22,13 @@ To start it hidden every time you sign in to Windows, run `powershell -Execution
 
 Open http://localhost:8377/builder on the PC to change pages, widgets, skins, language and font. Changes are saved at once, and the phone fades over to them within a second or two. It only answers on the PC itself.
 
+Pull a widget in the preview to move it and pull its corner to resize it. The arrow keys do the same, with Shift to resize. When the server's own code has changed, the builder shows a Restart button.
+
 ## Pages, widgets and skins
 
 Swipe sideways to change page, and up or down in the middle of the screen to change skin. The phone remembers both.
 
-- `pages/`: in name order. A `.json` file is a page of up to 8 widgets; a `.js` file like `01-clock.js` is a page written in code.
+- `pages/`: in name order. A `.json` file is a page of widgets. Without `layout` it arranges up to 8 widgets by itself. With it, each widget has `at` (column, row, width and height on 12 columns and 6 rows) and may have `look`, `color` and `align`. A `.js` file is a page written in code.
 - `widgets/`: one JSON file each, with `label`, `icon` (an SVG path on a `box` x `box` grid) and one of `open`, `key`, `do`, `minutes` or `show`.
 - `skins/`: CSS with the colors.
 - `languages/`: the words and the date format, one file per language. The builder can edit, copy and delete them.
@@ -35,7 +37,7 @@ Swipe sideways to change page, and up or down in the middle of the screen to cha
 
 The GitHub widgets need the [GitHub CLI](https://cli.github.com), signed in on the PC (`gh auth login`). They show the account it uses, private contributions included, and update every five minutes.
 
-The moving dots behind the pages are drawn by `lib/field.js`. They follow the computer's load, answer a touch and take their color from the skin's `--line`, or from the cover on a page with only a song. Settings has other backgrounds.
+The moving dots behind the pages are drawn by `lib/field.js`. They follow the computer's load and take their color from the skin's `--line`, or from the cover on a page with only a song. Settings has other backgrounds.
 
 ## Project pages
 
@@ -44,7 +46,7 @@ A real project can have a page of its own, designed for it. Claude Code makes on
 A page is a folder in `projects/`:
 
 - `meta.json`: `title`, and `session` (a Claude Code session id) or `match` (a pattern for the session's name).
-- `page.js`: a module like `pages/01-clock.js`. Its update function gets the project's data as the first argument.
+- `page.js`: a module like `projects/skybreak/page.js`. Its update function gets the project's data as the first argument.
 - `data.json`: anything the page shows. `steps` is a list of `{ "text", "state", "note" }` with `done`, `now` or `left`, and `pictures` is `{ "id": { "file", "text" } }`, where a file can also be an mp4. `data.mjs` can be used instead, to read figures the project already keeps.
 
 `projects.mjs` adds `working`, `since`, `helpers` and, if the data has none, the steps of the session's plan. It reads the files Claude Code keeps in `~/.claude`, which are not a public format, so an update can break that part. `projects/skybreak/` is an example. It cuts short clips from the films on Skybreak's status page with ffmpeg and keeps them in `clips/`. The other project folders and the clips are not in git.

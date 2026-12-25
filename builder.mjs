@@ -19,7 +19,11 @@ export function fonts(dir) {
 }
 const FONT = /^[a-z0-9][a-z0-9-]*\.(woff2?|ttf|otf)$/i
 
-export function builder(dir, projects) {
+// The server's own code is read when it starts. If it has changed since, the builder offers a restart.
+const code = dir => fs.readdirSync(dir).filter(f => f.endsWith('.mjs')).sort().map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join()
+
+export function builder(dir, projects, restart) {
+  const started = code(dir)
   const at = (...p) => path.join(dir, ...p)
   const read = (...p) => fs.readFileSync(at(...p), 'utf8').replace(/^\uFEFF/, '')
   const list = (folder, ...ext) => fs.readdirSync(at(folder)).filter(f => ext.includes(path.extname(f))).sort()
@@ -33,7 +37,17 @@ export function builder(dir, projects) {
       const keep = ['label', 'box', 'icon', 'do', 'key', 'open', 'minutes', 'show']
       write('widgets', safe(name) + '.json', Object.fromEntries(keep.filter(k => w[k] !== undefined).map(k => [k, w[k]])))
     },
-    page(name, p) { write('pages', safe(name) + '.json', { title: String(p.title), widgets: p.widgets.map(safe) }) },
+    page(name, p) {
+      const widgets = p.widgets.map(safe), page = { title: String(p.title), widgets }
+      if (p.field) page.field = String(p.field)
+      if (p.layout) page.layout = Object.fromEntries(widgets.filter(w => p.layout[w]).map(w => {
+        const { at, look, color, align } = p.layout[w]
+        if (!Array.isArray(at) || at.length !== 4 || !at.every(Number.isInteger) || at[0] < 0 || at[1] < 0 || at[2] < 1 || at[3] < 1 || at[0] + at[2] > 12 || at[1] + at[3] > 6) throw new Error('bad place')
+        if (color && !/^#[0-9a-f]{6}$/i.test(color)) throw new Error('bad color')
+        return [w, { at, ...look && { look: safe(look) }, ...color && { color }, ...align && { align: safe(align) } }]
+      }))
+      write('pages', safe(name) + '.json', page)
+    },
     skin(name, css) { fs.writeFileSync(at('skins', safe(name) + '.css'), String(css)) },
     settings(_, s) { write('.', 'settings.json', Object.fromEntries(['language', 'font', 'numbers', 'weight', 'night', 'announce', 'field'].map(k => [k, String(s[k] ?? '')]))) },
     language(name, l) {
@@ -54,10 +68,10 @@ export function builder(dir, projects) {
       fs.rmSync(at('widgets', safe(name) + '.json'))
       for (const file of list('pages', '.json')) {
         const p = json('pages', file)
-        if (p.widgets?.includes(name)) write('pages', file, { ...p, widgets: p.widgets.filter(w => w !== name) })
+        if (p.widgets?.includes(name)) { if (p.layout) delete p.layout[name]; write('pages', file, { ...p, widgets: p.widgets.filter(w => w !== name) }) }
       }
     },
-    // The clock page is code, so only the pages made of widgets can be removed.
+    // A page made with code is left alone.
     page(name) { fs.rmSync(at('pages', safe(name) + '.json')) },
     skin(name) { if (list('skins', '.css').length > 1) fs.rmSync(at('skins', safe(name) + '.css')) },
   }
@@ -69,6 +83,7 @@ export function builder(dir, projects) {
   }
 
   const all = () => ({
+    old: code(dir) !== started,
     projects: projects.all(),
     settings: json('settings.json'), fonts: fonts(dir),
     languages: list('languages', '.json').map(f => ({ ...json('languages', f), code: f.slice(0, -5) })),
@@ -90,6 +105,7 @@ export function builder(dir, projects) {
     req.on('end', () => {
       try {
         const { op, kind, name, data } = JSON.parse(body)
+        if (op === 'restart') { send(200, 'application/json', '{}'); return restart() }
         if (op === 'order') order(data)
         else if (op === 'delete') remove[kind](name)
         else actions[kind](name, data)

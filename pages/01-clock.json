@@ -1,0 +1,130 @@
+{
+  "title": "Clock",
+  "widgets": [
+    "clock",
+    "date",
+    "gpu",
+    "cpu",
+    "memory",
+    "minute",
+    "now-playing",
+    "previous",
+    "play",
+    "next",
+    "volume-down",
+    "volume-up"
+  ],
+  "layout": {
+    "clock": {
+      "at": [
+        0,
+        1,
+        6,
+        2
+      ]
+    },
+    "date": {
+      "at": [
+        0,
+        3,
+        6,
+        1
+      ],
+      "look": "text"
+    },
+    "gpu": {
+      "at": [
+        6,
+        1,
+        6,
+        1
+      ],
+      "look": "bar"
+    },
+    "cpu": {
+      "at": [
+        6,
+        2,
+        6,
+        1
+      ],
+      "look": "bar"
+    },
+    "memory": {
+      "at": [
+        6,
+        3,
+        6,
+        1
+      ],
+      "look": "bar"
+    },
+    "minute": {
+      "at": [
+        0,
+        4,
+        12,
+        1
+      ]
+    },
+    "now-playing": {
+      "at": [
+        0,
+        5,
+        7,
+        1
+      ],
+      "look": "text"
+    },
+    "previous": {
+      "at": [
+        7,
+        5,
+        1,
+        1
+      ],
+      "look": "icon",
+      "align": "center"
+    },
+    "play": {
+      "at": [
+        8,
+        5,
+        1,
+        1
+      ],
+      "look": "icon",
+      "align": "center"
+    },
+    "next": {
+      "at": [
+        9,
+        5,
+        1,
+        1
+      ],
+      "look": "icon",
+      "align": "center"
+    },
+    "volume-down": {
+      "at": [
+        10,
+        5,
+        1,
+        1
+      ],
+      "look": "icon",
+      "align": "center"
+    },
+    "volume-up": {
+      "at": [
+        11,
+        5,
+        1,
+        1
+      ],
+      "look": "icon",
+      "align": "center"
+    }
+  }
+}
