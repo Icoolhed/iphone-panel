@@ -155,7 +155,7 @@ export function builder(dir, projects, restart) {
 
   const all = () => ({
     undo: undone.length, presets: Object.values(json('presets.json')), originals: Object.keys(json('originals.json').pages || {}),
-    old: code(dir) !== started, pictures: pictures(dir),
+    old: code(dir) !== started, pictures: pictures(dir), films: (fs.existsSync(at('films')) ? list('films', '.mp4') : []).map(f => f.replace(/\.mp4$/, '')),
     projects: projects.all(), claude: json('claude-limit.json'),
     settings: json('settings.json'), saved: saved(), fonts: fonts(dir),
     languages: list('languages', '.json').map(f => ({ ...json('languages', f), code: f.slice(0, -5) })),

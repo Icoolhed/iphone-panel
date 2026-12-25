@@ -28,7 +28,7 @@
   #field { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; transition: opacity .26s; }
   /* A picture or film behind the pages. It is dimmed so that you can read what is on it. */
   #back { position: fixed; inset: 0; overflow: hidden; }
-  #back > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.2s; } #back > .on { opacity: .62; }
+  #back > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.2s; } #back > .on { opacity: .62; } #back > .film.on { opacity: .8; }
   #back > img:not(.space, .cover) { animation: drift 50s ease-in-out infinite alternate; } @keyframes drift { from { transform: scale(1.02); } to { transform: scale(1.14) translate(1.5%, -1%); } }
   #back > .space { inset: auto; width: 128vh; height: 128vh; right: -12vh; top: -14vh; clip-path: circle(48.7% at 50% 49.6%); } #back > .space.on { opacity: .55; } #back > .space.sun { clip-path: circle(47.5%); }
   #back > .cover { filter: blur(34px) saturate(1.3); transform: scale(1.25); } #back > .cover.on { opacity: .42; }
@@ -44,6 +44,8 @@
   [data-screen="dots"] .page:not([data-project])::after { background: radial-gradient(circle at 50% 50%, #0000 45%, #0009 70%) 0 0 / 4px 4px; }
   .night .cell { --text: #d8291c !important; }
   .off #view { opacity: 0; pointer-events: none; }
+  /* The page waits for the start animation, and then comes slowly. */
+  .starting #view, .starting #field, .starting #back { opacity: 0; transition: opacity .3s; } .arrive #view, .arrive #field, .arrive #back { transition: opacity .9s; }
   #track { height: 100%; display: flex; will-change: transform; transition: transform .5s cubic-bezier(.22, 1, .36, 1); }
   #track.drag { transition: none; }
   .page[data-project] { overflow: hidden; }
@@ -73,7 +75,10 @@
   // Pages, widgets and skins are files on the computer. When one changes, only what it touches is made again.
   const trial = base.startsWith('/builder'); document.documentElement.classList.toggle('preview', trial)
   let lastOk = Date.now(), version, app, stats, built = [], panelField = ''
-  const MODES = { waves: 0, lines: 1, stars: 2, planet: 3, snow: 4, fire: 5, aurora: 10, smoke: 11, hole: 12, rain: 13, drops: 14, silk: 15, sound: 16, off: -1 }
+  const MODES = { waves: 0, lines: 1, planet: 3, sound: 16, off: -1 }
+  // The others are films. One that is not on this computer gives lines instead.
+  let films = []
+  const known = f => !f || f in MODES || films.includes(f) || /^(earth|sun|cover)$|^own:/.test(f) ? f : 'lines'
   // The builder's preview asks for a page and a skin in the address, and saves nothing.
   let asked = new URLSearchParams(location.hash.slice(1))
   const saved = key => asked.get(key) ?? localStorage[key]
@@ -252,7 +257,7 @@
       laps = 0; at = 0; built = next; warm(); names = built.map(b => b.file); $('dots').replaceChildren()
       root.lang = language.locale; words = ctx.t; announcing = settings.announce !== 'off'; night = settings.night; restAfter = settings.rest === 'off' ? 0 : Number(settings.rest) || 10; dusk()
       faceOf = id => id && fonts.find(f => f.id === id)?.css; plain = { text, numbers }; set('--big', settings.weight)
-      panelField = settings.field
+      panelField = settings.field; films = config.films || []; starts = settings.start !== 'off'
       const worn = trial ? asked.get('skin') : skins[skin] ?? saved('skin'), was = skin
       skins = config.skins.map(s => s.file); sheets = config.skins.map(s => s.css); wear(skins.includes(worn) ? skins.indexOf(worn) : Math.min(was, skins.length - 1)) // A skin that got a new name keeps its place.
       track.classList.add('drag') // Straight to the page, without sliding past the others.
@@ -281,14 +286,31 @@
       const r = await fetch(base + '/stats', { signal: AbortSignal.timeout(4000) })
       if (!r.ok) throw 0
       stats = await r.json(); lastOk = Date.now()
+      const fresh = !trial && (String(stats.started) !== localStorage.started || !sessionStorage.open)
+      if (fresh) { localStorage.started = stats.started; sessionStorage.open = 1; document.body.classList.add('starting') }
       if (version !== stats.version && !drag) { await apply(await (await fetch(base + '/config')).json()); version = stats.version }
       for (const b of built) try { b.update(stats) } catch (e) { console.error(b.file, e) }
+      if (fresh) begin()
       rest()
       news(stats.event).catch(() => {})
     } catch (e) { if (e) console.warn(String(e)) }
     // The screen goes black when the computer is off, which spares the OLED.
     document.body.classList.toggle('off', Date.now() - lastOk > 15000)
     asking = false; next = setTimeout(load, again ? 0 : 1000); again = false
+  }
+  // The computer or the panel has started: the page comes out of the start animation, the same page and skin as last time.
+  let starts = true, beginning
+  async function begin() {
+    if (beginning) return
+    const body = document.body.classList; beginning = true; body.add('starting'); touched = performance.now()
+    try {
+      if (!starts || still.matches || document.hidden) return
+      const [{ default: start }] = await Promise.all([import(base + '/lib/start.js'), document.fonts.ready, new Promise(r => setTimeout(r, 450))])
+      const css = getComputedStyle($('view')), own = built[page]?.colors || {}, now = new Date()
+      const { shown, over } = start({ text: now.toTimeString().slice(0, 5), font: css.getPropertyValue('--numbers') || css.getPropertyValue('--font'), weight: css.getPropertyValue('--big').trim() || 600,
+        line: own.line || css.getPropertyValue('--line'), color: own.text || css.getPropertyValue('--figure') || css.getPropertyValue('--text'), root: built[page]?.root })
+      await shown; body.add('arrive'); body.remove('starting'); await over
+    } catch (e) { console.error('start', e) } finally { body.remove('starting'); beginning = false; setTimeout(() => body.remove('arrive'), 1200) }
   }
   // The builder turns its preview through the address.
   addEventListener('hashchange', () => {
@@ -308,6 +330,7 @@
     if (document.hidden || document.body.classList.contains('off') || resting) return
     for (const b of built) if (b.on) for (const l of b.loops) if (now - l.last >= l.gap - 5) { l.last = now; l.draw(now) }
     let own = built[page]?.paint ? '' : built[page]?.field || (built[page]?.project ? '' : skinField) || panelField
+    own = known(own)
     if (own === 'cover' && !stats?.media?.art) own = '' // Nothing plays, so there is no cover.
     const here = built[page], paint = here?.paint, bare = here?.project && !here.field && !paint, next = paint ? paint.shader : MODES[own || 'waves'] ?? -1
     // One background fades out before another fades in.
@@ -332,7 +355,7 @@
   // The backgrounds the pages use are made one at a time, while nothing moves.
   function warm() {
     for (const b of built) if (b.paint) made.set(b.paint.shader, b.paint)
-    const wanted = [...new Set([...built.map(b => b.paint?.shader ?? MODES[b.field]), MODES[skinField || panelField || 'waves']].filter(m => typeof m === 'string' || m >= 0))].filter(m => !warm.done.has(m))
+    const wanted = [...new Set([...built.map(b => b.paint?.shader ?? MODES[known(b.field)]), MODES[known(skinField || panelField) || 'waves']].filter(m => typeof m === 'string' || m >= 0))].filter(m => !warm.done.has(m))
     if (!light || !wanted.length) return
     if (!drag && !awake) { warm.done.add(wanted[0]); light.prepare(wanted[0], made.get(wanted[0])) }
     setTimeout(warm, 250)
@@ -342,19 +365,24 @@
   let shown
   function backdrop(field) {
     const time = Math.floor(Date.now() / 1200000), art = stats?.media?.art
-    const url = !field ? '' : /^(earth|sun)$/.test(field) ? `${base}/space/${field}?${time}` : field === 'cover' ? art && `${base}/art?${art}` : field.startsWith('own:') ? `${base}/own/${encodeURIComponent(field.slice(4))}` : ''
+    const url = !field ? '' : /^(earth|sun)$/.test(field) ? `${base}/space/${field}?${time}` : field === 'cover' ? art && `${base}/art?${art}` : field.startsWith('own:') ? `${base}/own/${encodeURIComponent(field.slice(4))}` : films.includes(field) ? `${base}/film/${field}.mp4` : ''
     if (url === shown) return
     shown = url
     const old = [...$('back').children], gone = () => { for (const e of old) { e.className = e.className.replace('on', ''); setTimeout(() => e.remove(), 1300) } }
     if (!url) return gone()
-    const film = /\.(mp4|webm)$/.test(url), e = document.createElement(film ? 'video' : 'img')
-    e.className = field === 'cover' ? 'cover' : /^(earth|sun)$/.test(field) ? 'space ' + field : ''
+    const film = /\.(mp4|webm)$/.test(url), ours = film && films.includes(field), e = document.createElement(film ? 'video' : 'img')
+    e.className = field === 'cover' ? 'cover' : /^(earth|sun)$/.test(field) ? 'space ' + field : ours ? 'film' : ''
     if (film) Object.assign(e, { muted: true, loop: true, playsInline: true, autoplay: true })
     // The old one stays until the new one can be seen.
     e.onload = e.onloadeddata = () => { if (shown !== url) return e.remove(); if (film) e.play().catch(() => {}); e.classList.add('on'); gone() }
     e.onerror = () => { e.remove(); if (shown === url) { gone(); setTimeout(() => { if (shown === url) shown = null }, 30000) } }
     e.src = url; $('back').append(e)
   }
+  // A film stands still while nobody sees it, which spares the phone.
+  setInterval(() => {
+    const seen = !document.hidden && !resting && !/\b(off|night)\b/.test(document.body.className)
+    for (const e of $('back').querySelectorAll('video')) if (seen === e.paused) seen ? e.play().catch(() => {}) : e.pause()
+  }, 700)
   // The levels of what the computer plays, only fetched while something shows them.
   const bands = new Float32Array(24), aim = new Float32Array(24)
   let ear, quiet = 0

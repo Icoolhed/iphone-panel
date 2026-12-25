@@ -225,7 +225,8 @@ async function space(name) {
   if (!s.data) await s.busy
   return s.data
 }
-const LIB = ['buttons.js', 'announce.js', 'field.js']
+const LIB = ['buttons.js', 'announce.js', 'field.js', 'start.js']
+const films = () => (fs.existsSync(at('films')) ? list('films', '.mp4') : []).map(f => f.slice(0, -4)), STARTED = Date.now()
 function config(preview) {
   const settings = { language: 'en', font: '', numbers: '', weight: '', night: '', announce: '', field: '', rest: '', ...json('settings.json', {}) }
   const inUse = new Set([...list('pages', '.json').flatMap(f => Object.values(json('pages/' + f, {}).layout || {}).map(w => w.font)), ...projects.pages(true).flatMap(p => p.fonts), ...list('skins', '.css').flatMap(f => [...read('skins', f).matchAll(/--(?:face|digits):\s*([^;}]+)/g)].map(m => m[1].trim()))])
@@ -233,7 +234,7 @@ function config(preview) {
   return {
     // A change to the panel itself is the only thing that loads it again.
     app: sum(read('index.html') + LIB.map(f => read('lib', f)).join('')),
-    settings, fonts: fonts(dir).filter(f => f.id === settings.font || f.id === settings.numbers || inUse.has(f.id)),
+    films: films(), settings, fonts: fonts(dir).filter(f => f.id === settings.font || f.id === settings.numbers || inUse.has(f.id)),
     ...preview && { inter: fonts(dir).find(f => f.id === 'inter')?.faces },
     language: { locale: 'en-GB', words: {}, ...json(`languages/${known ? settings.language : 'en'}.json`, {}) },
     pages: arranged(dir, projects, preview).map(file => file.project ? file : file.endsWith('.js') ? { file, title: file.replace(/^\d+-|\.js$/g, ''), v: sum(read('pages', file)) }
@@ -280,7 +281,7 @@ function media(req, res, file, fresh) {
 function panel(req, res, preview, what, arg, to, ...more) {
   if (req.method === 'GET') {
     if (!what) return send(res, 200, 'text/html', read('index.html'))
-    if (what === 'stats') { lastSeen = Date.now(); return send(res, 200, 'application/json', JSON.stringify({ ...state, version: version(preview) })) }
+    if (what === 'stats') { lastSeen = Date.now(); return send(res, 200, 'application/json', JSON.stringify({ ...state, version: version(preview), started: STARTED })) }
     if (what === 'art') return send(res, 200, 'image/jpeg', art)
     // A project's own files. They may change at any time, so the phone asks for them each time.
     if (what === 'project' && to) {
@@ -294,6 +295,7 @@ function panel(req, res, preview, what, arg, to, ...more) {
     if (what === 'sound') return listen(req, res)
     if (what === 'space' && Object.hasOwn(SPACE, arg)) return space(arg).then(d => { if (d) { res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=600' }); res.end(d) } else send(res, 502, 'text/plain', 'No picture') })
     if (what === 'moon') return media(req, res, at('lib', 'moon.jpg'))
+    if (what === 'film' && films().some(f => f + '.mp4' === arg)) return media(req, res, at('films', arg))
     const own = what === 'own' && pictures(dir).find(f => encodeURIComponent(f) === arg)
     if (own) return media(req, res, at('pictures', own))
     if (what === 'config') return send(res, 200, 'application/json', JSON.stringify(config(preview)))

@@ -173,7 +173,8 @@
   const small = { cpu: [2, 1], gpu: [2, 1], ram: [2, 1], clock: [2, 1], song: [3, 1], psgame: [3, 1], contributions: [6, 2], minute: [2, 1], volume: [2, 1], mixer: [4, 3], chatmix: [3, 1], calendar: [3, 3], forecast: [4, 2], days: [3, 2], sun: [3, 2], moon: [2, 2], progress: [2, 1], spectrum: [2, 1], picture: [2, 2], claude: [4, 2] }
   const least = name => { const w = data.widgets.find(w => w.name === name); return small[w?.show] || (w?.show ? [2, 1] : [1, 1]) }
   // These have no place of their own on a page that arranges itself, so it gets a fixed layout.
-  const BACKS = () => [['lines', 'Contour lines'], ['stars', 'Stars'], ['snow', 'Snow'], ['fire', 'Fire'], ['planet', 'Planet'], ['aurora', 'Northern lights'], ['smoke', 'Smoke'], ['silk', 'Silk'], ['drops', 'Melting drops'], ['rain', 'Rain on a window'], ['hole', 'Black hole'], ['sound', 'Sound'], ['cover', 'Cover of the song'], ['earth', 'The earth now'], ['sun', 'The sun now'], ...data.pictures.map(f => ['own:' + f, bareName(f)]), ['off', 'Off']]
+  const FILMS = { rain: 'Rain on a window', aurora: 'Northern lights', stars: 'Milky Way', mountains: 'Night over mountains', moon: 'Moon in the clouds', pool: 'Light in water', sea: 'Dark sea', fire: 'Fire', sparks: 'Glowing sparks', bubbles: 'Bubbles', smoke: 'Smoke', hole: 'Black hole' }
+  const BACKS = () => [['lines', 'Contour lines'], ['planet', 'Planet'], ['sound', 'Sound'], ['cover', 'Cover of the song'], ['earth', 'The earth now'], ['sun', 'The sun now'], ...data.films.map(f => [f, 'Film: ' + (FILMS[f] || f)]), ...data.pictures.map(f => ['own:' + f, bareName(f)]), ['off', 'Off']]
   const bareName = f => f.replace(/\.\w+$/, '')
   // Photos are made small enough for the phone before they are saved. Films are kept as they are.
   function addPicture(use) {
@@ -565,7 +566,7 @@
     const any = a => a[Math.floor(Math.random() * a.length)], h = Math.random() * 360, h2 = h + any([0, 0, 25, -30, 150, 180]), box = document.createElement('canvas').getContext('2d')
     const tone = (hue, s, l) => { box.fillStyle = `hsl(${(hue + 360) % 360} ${s}% ${l}%)`; return box.fillStyle }
     const [face, digits, big] = any([['inter', 'inter', '600'], ['figtree', 'outfit', '300'], ['barlow-condensed', 'big-shoulders-display', '800'], ['space-grotesk', 'space-grotesk', '700'], ['ibm-plex-mono', 'ibm-plex-mono', '300'], ['vt323', 'vt323', '400'], ['sora', 'unbounded', '500'], ['saira-condensed', 'teko', '600'], ['instrument-serif', 'instrument-serif', '400'], ['jersey-10', 'jersey-10', '400'], ['dm-sans', 'doto', '800'], ['chakra-petch', 'oxanium', '500'], ['manrope', 'antonio', '700'], ['rajdhani', 'rajdhani', '500']])
-    const has = { bg: '#000000', text: tone(h, 60, 93), dim: tone(h, 22, 58), track: tone(h, 40, 12), press: tone(h, 40, 16), line: tone(h2, 80, 46), hot: '#ff3b30', 'hot-text': '#ff6961', ...Math.random() < .4 && { figure: tone(h2, 95, 66) }, back: any(['waves', 'lines', 'stars', 'snow', 'fire', 'planet', 'aurora', 'smoke', 'silk', 'drops', 'rain', 'hole', 'sound']), face, digits, big, bar: any(['2px', '5px', '8px', '12px']), round: any(['0', '99px']), corner: any(['0px', '10px', '24px']), ...Math.random() < .15 && { screen: any(['lines', 'dots']) } }
+    const has = { bg: '#000000', text: tone(h, 60, 93), dim: tone(h, 22, 58), track: tone(h, 40, 12), press: tone(h, 40, 16), line: tone(h2, 80, 46), hot: tone(h2 + 40, 95, 60), 'hot-text': tone(h2 + 40, 95, 70), ...Math.random() < .4 && { figure: tone(h2, 95, 66) }, back: any(['waves', 'lines', 'planet', 'sound', ...data.films]), face, digits, big, bar: any(['2px', '5px', '8px', '12px']), round: any(['0', '99px']), corner: any(['0px', '10px', '24px']), ...Math.random() < .15 && { screen: any(['lines', 'dots']) } }
     return `:root {\n${Object.entries(has).map(([k, v]) => `  --${k}: ${v};`).join('\n')}\n  --font: -apple-system, "Segoe UI", sans-serif;\n}\n`
   }
   const find = key => new RegExp(`(--${key}:\\s*)(#[0-9a-fA-F]+)`)
@@ -586,7 +587,7 @@
     const s = data.skins[skin], has = key => inSkin(s.css, key), now = () => data.skins[skin]
     const set = changes => save('skin', now().name, cut(now().css, changes))
     const color = ([key, title, like]) => field(title, input(colorIn(s.css, find(key).test(s.css) || !like ? key : like), v => {
-      const css = withKey(now().css, key, v), style = inside()?.getElementById('skin'); if (style) style.textContent = css // Shows before it is saved.
+      const css = cut(now().css, key === 'hot' ? { hot: v, 'hot-text': v } : { [key]: v }), style = inside()?.getElementById('skin'); if (style) style.textContent = css // Shows before it is saved.
       type('skin', now().name, css)
     }, { type: 'color' }))
     const fonts = (key, title) => field(title, select(has(key), [['', 'Same as in Fonts'], ...data.fonts.map(f => [f.id, `${f.group}: ${f.name}`])], v => set({ [key]: v })))
@@ -650,7 +651,9 @@
       field('Language', select(lang.code, data.languages.map(l => [l.code, l.name]), language => setting({ language }))),
       field('Red at night', select(s.night || '', [['', 'Never'], ['20-7', '20 to 7'], ['21-7', '21 to 7'], ['22-7', '22 to 7'], ['23-8', '23 to 8'], ['0-24', 'Always']], night => setting({ night }))),
       field('Black screen when you are away', select(s.rest || '', [['5', 'After 5 minutes'], ['', 'After 10 minutes'], ['30', 'After 30 minutes'], ['60', 'After an hour'], ['off', 'Never']], rest => setting({ rest }))),
-      field('Announce new projects', select(s.announce || '', [['', 'Yes'], ['off', 'No']], announce => setting({ announce })))),
+      field('Announce new projects', select(s.announce || '', [['', 'Yes'], ['off', 'No']], announce => setting({ announce }))),
+      field('Start animation', select(s.start || '', [['', 'Yes'], ['off', 'No']], start => setting({ start })))),
+      s.start !== 'off' && el('div', { style: 'margin-bottom: 14px' }, button('Show start animation', () => { scrollTo({ top: 0 }); frame.contentWindow.begin() })),
       el('div', { className: 'row' }, button(words ? 'Close words' : 'Edit words', () => { words = !words; draw() }),
         words && button('Copy language', () => {
           const { code, ...now } = language(), next = free(code, data.languages.map(l => l.code))

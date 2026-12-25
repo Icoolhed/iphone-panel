@@ -1,6 +1,6 @@
 :root {
   --bg: #000; --text: #ffb648; --dim: #9c6b24; --track: #231704; --press: #2e1f07; --tile: #140d02;
-  --line: #5c3d0c; --hot: #ff4530; --hot-text: #ff6a55;
+  --line: #5c3d0c; --hot: #ff6a1f; --hot-text: #ff8d4f;
   --big: 300;
   --font: ui-monospace, Menlo, Consolas, monospace;
 }
