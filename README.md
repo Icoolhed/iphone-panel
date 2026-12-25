@@ -16,6 +16,8 @@ It prints the address to open on the phone. In Safari, choose Share, then Add to
 
 The address holds a key, stored in `key.txt` and made on first start. Anyone on the network with that address can see the figures and press the buttons. Traffic is plain HTTP, so use it at home only. `node server.mjs 127.0.0.1` keeps it on the PC.
 
+To start it hidden every time you sign in to Windows, run `powershell -ExecutionPolicy Bypass -File autostart.ps1`. Add `-Remove` to undo.
+
 ## Stand
 
 `stand/` has the print files, for an iPhone 12 without a case in the V of an LG UltraGear monitor foot. PETG, no supports.
@@ -24,7 +26,7 @@ The address holds a key, stored in `key.txt` and made on first start. Anyone on 
 - `iphone-stand-plate-1.3mf`: the stand, black with a red line (two filaments).
 - `iphone-stand-plate-2.3mf`: the charging plate.
 
-The stand has not been printed yet. A first flat test piece showed that the monitor foot floats above the desk, so the stand got two 35 mm stops at the back. `stand/model/` has the source in Partdown.
+The full stand has not been printed yet; the second test piece fits the foot. A first flat test piece showed that the monitor foot floats above the desk, so the stand got two 35 mm stops at the back. `stand/model/` has the source in Partdown.
 
 ## Planned
 
