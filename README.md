@@ -28,11 +28,11 @@ Pull a widget in the preview to move it and pull its corner to resize it. The ar
 
 Swipe sideways to change page, and up or down in the middle of the screen to change skin. The phone remembers both.
 
-- `pages/`: in name order. A `.json` file is a page of widgets. Without `layout` it arranges up to 8 widgets by itself. With it, each widget has `at` (column, row, width and height on 12 columns and 6 rows) and may have `look`, `color` and `align`. A `.js` file is a page written in code.
+- `pages/`: shown in the order you have pulled them to in the builder. A `.json` file is a page of widgets. Without `layout` it arranges up to 8 widgets by itself. With it, each widget has `at` (column, row, width and height on 12 columns and 6 rows) and may have `look`, `color`, `align`, `font`, `digits` (other number signs, such as `han`), `sep` (between the numbers of a clock) and `move` (the animation). A `.js` file is a page written in code.
 - `widgets/`: one JSON file each, with `label`, `icon` (an SVG path on a `box` x `box` grid) and one of `open`, `key`, `do`, `minutes` or `show`.
 - `skins/`: CSS with the colors.
 - `languages/`: the words and the date format, one file per language. The builder can edit, copy and delete them.
-- `fonts/`: put `.ttf`, `.otf` or `.woff2` files here, or add them in the builder. `library/` holds 110 free fonts with their licences, and `built-in.json` lists the ones the iPhone already has.
+- `fonts/`: put `.ttf`, `.otf` or `.woff2` files here, or add them in the builder. `library/` holds 128 free fonts with their licences, and `built-in.json` lists the ones the iPhone already has.
 - `icons.json`: the icons the builder offers, from [Phosphor](https://phosphoricons.com) (MIT) and [Simple Icons](https://simpleicons.org) (CC0; the logos belong to their owners).
 
 The GitHub widgets need the [GitHub CLI](https://cli.github.com), signed in on the PC (`gh auth login`). They show the account it uses, private contributions included, and update every five minutes.

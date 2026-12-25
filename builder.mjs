@@ -1,10 +1,28 @@
 // The builder's side of the server: reads and writes the panel's files.
 // Only this computer can reach it, because a widget can open any program.
 import fs from 'node:fs'
+import { execFile } from 'node:child_process'
 import path from 'node:path'
 
 const LOCAL = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
+// The pages in the order you have pulled them to. A new project comes after the first page and any other new page last.
+export function arranged(dir, projects, every) {
+  let saved = ''
+  try { saved = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8').replace(/^\uFEFF/, '')).order || '' } catch {}
+  const place = saved.split(','), id = p => p.file || p, known = p => place.includes(id(p)), own = projects.pages(every)
+  const files = fs.readdirSync(path.join(dir, 'pages')).filter(f => /\.(js|json)$/.test(f)).sort()
+  const out = [...files, ...own].filter(known).sort((a, b) => place.indexOf(id(a)) - place.indexOf(id(b)))
+  out.push(...files.filter(f => !known(f)))
+  return out.toSpliced(1, 0, ...own.filter(p => !known(p)))
+}
+
 // The Host check stops other sites from reaching the builder through a name that points here.
+// The programs in the Start menu, by the names you see there.
+let apps
+const programs = () => apps ||= new Promise(done => execFile('powershell.exe', ['-NoProfile', '-Command', '[Console]::OutputEncoding = [Text.Encoding]::UTF8; ConvertTo-Json -Compress @(Get-StartApps | Select-Object Name, AppID)'], { windowsHide: true, timeout: 20000, maxBuffer: 5e6 }, (e, out) => {
+  try { done(JSON.parse(out).map(a => ({ name: a.Name, open: /^https?:/.test(a.AppID) ? a.AppID : 'shell:AppsFolder\\' + a.AppID })).sort((a, b) => a.name.localeCompare(b.name))) } catch { apps = null; done([]) }
+}))
+
 export const local = req => LOCAL.has(req.socket.remoteAddress) && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '')
 
 // The iPhone's own fonts, the free ones in fonts/library, and any font file put in fonts/.
@@ -29,27 +47,29 @@ export function builder(dir, projects, restart) {
   const list = (folder, ...ext) => fs.readdirSync(at(folder)).filter(f => ext.includes(path.extname(f))).sort()
   const json = (...p) => { try { return JSON.parse(read(...p)) } catch { return {} } }
   const safe = name => { if (!/^[a-z0-9][a-z0-9-]*$/i.test(name)) throw new Error('bad name'); return name }
+  // A skin's name is what you see, so it may have any letters and spaces.
+  const named = name => { if (!/^[\p{L}\p{N}][\p{L}\p{N} _-]{0,40}$/u.test(name)) throw new Error('Use only letters, numbers and spaces in the name'); return name }
   const write = (folder, file, data) => fs.writeFileSync(at(folder, file), JSON.stringify(data, null, 2) + '\n')
   const pages = () => list('pages', '.js', '.json')
 
   const actions = {
     widget(name, w) {
-      const keep = ['label', 'box', 'icon', 'do', 'key', 'open', 'minutes', 'show']
+      const keep = ['label', 'box', 'icon', 'do', 'key', 'open', 'minutes', 'show', 'with']
       write('widgets', safe(name) + '.json', Object.fromEntries(keep.filter(k => w[k] !== undefined).map(k => [k, w[k]])))
     },
     page(name, p) {
       const widgets = p.widgets.map(safe), page = { title: String(p.title), widgets }
       if (p.field) page.field = String(p.field)
       if (p.layout) page.layout = Object.fromEntries(widgets.filter(w => p.layout[w]).map(w => {
-        const { at, look, color, align } = p.layout[w]
+        const { at, look, color, align, sep, move, font, digits } = p.layout[w]
         if (!Array.isArray(at) || at.length !== 4 || !at.every(Number.isInteger) || at[0] < 0 || at[1] < 0 || at[2] < 1 || at[3] < 1 || at[0] + at[2] > 12 || at[1] + at[3] > 6) throw new Error('bad place')
         if (color && !/^#[0-9a-f]{6}$/i.test(color)) throw new Error('bad color')
-        return [w, { at, ...look && { look: safe(look) }, ...color && { color }, ...align && { align: safe(align) } }]
+        return [w, { at, ...look && { look: safe(look) }, ...color && { color }, ...align && { align: safe(align) }, .../^[:.,· -]$/.test(sep || '') && { sep }, ...move && { move: safe(move) }, ...font && fonts(dir).some(f => f.id === font) && { font }, ...digits && { digits: safe(digits) } }]
       }))
       write('pages', safe(name) + '.json', page)
     },
-    skin(name, css) { fs.writeFileSync(at('skins', safe(name) + '.css'), String(css)) },
-    settings(_, s) { write('.', 'settings.json', Object.fromEntries(['language', 'font', 'numbers', 'weight', 'night', 'announce', 'field'].map(k => [k, String(s[k] ?? '')]))) },
+    skin(name, css) { fs.writeFileSync(at('skins', named(name) + '.css'), String(css)) },
+    settings(_, s) { write('.', 'settings.json', Object.fromEntries(['language', 'font', 'numbers', 'weight', 'night', 'announce', 'field', 'order'].map(k => [k, String(s[k] ?? '')]))) },
     language(name, l) {
       Intl.getCanonicalLocales(l.locale) // Throws on a code that does not exist, which would stop the clock.
       write('languages', safe(name) + '.json', { name: String(l.name), locale: l.locale, words: l.words })
@@ -73,21 +93,50 @@ export function builder(dir, projects, restart) {
     },
     // A page made with code is left alone.
     page(name) { fs.rmSync(at('pages', safe(name) + '.json')) },
-    skin(name) { if (list('skins', '.css').length > 1) fs.rmSync(at('skins', safe(name) + '.css')) },
+    skin(name) { if (list('skins', '.css').length > 1) fs.rmSync(at('skins', named(name) + '.css')) },
   }
-  // Pages are shown in name order, so a new order means new numbers in front of the names.
+  function rename(name, to) {
+    if (list('skins', '.css').some(f => f.toLowerCase() === to.toLowerCase() + '.css') && to.toLowerCase() !== name.toLowerCase()) throw new Error('That name is taken')
+    fs.renameSync(at('skins', named(name) + '.css'), at('skins', named(to) + '.css'))
+  }
+  // The order is kept in the settings. The files keep their names.
   function order(files) {
-    if (files.length !== pages().length || !pages().every(f => files.includes(f))) throw new Error('old list')
-    files.forEach((f, i) => fs.renameSync(at('pages', f), at('pages', `moving-${i}-${f}`)))
-    files.forEach((f, i) => fs.renameSync(at('pages', `moving-${i}-${f}`), at('pages', `${String(i + 1).padStart(2, '0')}-${f.replace(/^\d+-/, '')}`)))
+    const now = arranged(dir, projects).map(p => p.file || p)
+    if (files.length !== now.length || !now.every(f => files.includes(f))) throw new Error('The pages have changed. Try again.')
+    write('.', 'settings.json', { ...json('settings.json'), order: files.join() })
+  }
+
+  // What a change overwrote is kept, so it can be taken back. Typing in one field counts as one change.
+  const undone = [], KEPT = [['pages', '.json'], ['widgets', '.json'], ['skins', '.css'], ['languages', '.json']]
+  const texts = () => new Map([...KEPT.flatMap(([folder, ext]) => list(folder, ext).map(f => [folder + '/' + f, read(folder, f)])), ['settings.json', fs.existsSync(at('settings.json')) ? read('settings.json') : '{}']])
+  function kept(key, run) {
+    const before = texts()
+    try { run() } finally {
+      const after = texts(), files = new Map(), last = undone.at(-1)
+      for (const f of new Set([...before.keys(), ...after.keys()])) if (before.get(f) !== after.get(f)) files.set(f, before.get(f) ?? null)
+      if (key && last?.key === key && Date.now() - last.time < 4000) { last.time = Date.now(); for (const [f, text] of files) if (!last.files.has(f)) last.files.set(f, text) }
+      else if (files.size) { undone.push({ key, time: Date.now(), files }); if (undone.length > 100) undone.shift() }
+    }
+  }
+  function undo() {
+    for (const [f, text] of undone.pop()?.files || []) if (text === null) fs.rmSync(at(f), { force: true }); else fs.writeFileSync(at(f), text)
+  }
+  // The pages the panel came with can be put back, with their widgets.
+  const original = name => json('originals.json').pages?.[name.replace(/^\d+-|\.json$/g, '')]
+  function reset(name) {
+    const p = original(name), { widgets } = json('originals.json')
+    if (!p) throw new Error('This page has no original')
+    write('pages', safe(name) + '.json', p)
+    for (const w of p.widgets) if (widgets[w]) write('widgets', w + '.json', widgets[w])
   }
 
   const all = () => ({
+    undo: undone.length, originals: Object.keys(json('originals.json').pages || {}),
     old: code(dir) !== started,
     projects: projects.all(),
     settings: json('settings.json'), fonts: fonts(dir),
     languages: list('languages', '.json').map(f => ({ ...json('languages', f), code: f.slice(0, -5) })),
-    pages: pages().map(file => file.endsWith('.js') ? { file, title: file.replace(/^\d+-|\.js$/g, '') } : { ...json('pages', file), file }),
+    pages: arranged(dir, projects).map(file => file.project ? { file: file.file, title: file.title, project: file.project } : file.endsWith('.js') ? { file, title: file.replace(/^\d+-|\.js$/g, '') } : { ...json('pages', file), file }),
     widgets: list('widgets', '.json').map(f => ({ ...json('widgets', f), name: f.slice(0, -5) })),
     skins: list('skins', '.css').map(f => ({ name: f.slice(0, -4), css: read('skins', f) })),
     icons: json('icons.json'),
@@ -96,6 +145,7 @@ export function builder(dir, projects, restart) {
   return (req, res, what) => {
     const send = (code, type, body) => { res.writeHead(code, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' }); res.end(body) }
     if (req.method === 'GET' && !what) return send(200, 'text/html', read('builder.html'))
+    if (req.method === 'GET' && what === 'programs') return programs().then(list => send(200, 'application/json', JSON.stringify(list)))
     if (req.method === 'GET' && what === 'api') return send(200, 'application/json', JSON.stringify(all()))
     // Browsers always say where a POST comes from. Only the builder's own page may change files.
     if (req.method !== 'POST' || what !== 'api' || req.headers.origin !== 'http://' + req.headers.host) return send(404, 'text/plain', 'Not found')
@@ -104,11 +154,16 @@ export function builder(dir, projects, restart) {
     req.on('data', d => { body += d; if (body.length > 2e7) req.destroy() })
     req.on('end', () => {
       try {
-        const { op, kind, name, data } = JSON.parse(body)
+        const { op, kind, name, data, typed } = JSON.parse(body)
         if (op === 'restart') { send(200, 'application/json', '{}'); return restart() }
-        if (op === 'order') order(data)
-        else if (op === 'delete') remove[kind](name)
-        else actions[kind](name, data)
+        if (op === 'undo') undo()
+        else kept(typed && kind + name, () => {
+          if (op === 'order') order(data)
+          else if (op === 'rename') rename(name, data)
+          else if (op === 'reset') reset(name)
+          else if (op === 'delete') remove[kind](name)
+          else actions[kind](name, data)
+        })
         send(200, 'application/json', JSON.stringify(all()))
       } catch (e) { send(400, 'text/plain', e.message) }
     })

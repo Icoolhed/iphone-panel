@@ -18,6 +18,11 @@ Grenen `sidor-och-skins`. Inget är pushat: först ska Isak prova på telefonen 
 - Rörliga prickar bakom sidorna (`lib/field.js`) följer datorns belastning, trycken och svepen.
 - Skybreak visar klipp ur spelets filmer. De klipps med ffmpeg till `projects/skybreak/clips/`.
 
+- Klockan har tio utseenden (bland annat timmar över minuter, sekunder, millisekunder, analog och kinesiska ord), val av tecken mellan siffrorna, animation, typsnitt och siffror (`clock`, `swap` och `SCRIPTS` i `lib/buttons.js`).
+- 18 kinesiska typsnitt. Filerna innehåller bara tecknen som panelen visar. Nya kinesiska ord kräver att typsnitten hämtas om med de tecknen.
+- Fler widgetar: volymreglage, tidtagarur, nedräkning, anteckning, kalender, väder (Open-Meteo, bara ortens namn skickas), andra tidszoner, nätverk, disk och Windows-kommandon.
+- Byggaren har Undo (100 steg, försvinner vid omstart), Reset page (`originals.json`), namnbyte på skins, sidor som dras i ordning (`order` i `settings.json`) och sökning bland datorns program.
+
 ## Så hänger det ihop
 
 - `server.mjs` serverar panelen på `/k/<nyckel>` och en förhandsvisning på `/builder/preview`.
@@ -31,11 +36,12 @@ Grenen `sidor-och-skins`. Inget är pushat: först ska Isak prova på telefonen 
 - Senaste omgången är testad i WebKit på datorn, samma motor som i iPhone: alla sidor, film, svep, tryck, språk- och fontbyte utan omladdning.
 - Testat i webbläsaren på datorn: alla sidor, svep, flera skins, nattläge, svenska, egen font, byggarens API och att fel filer nekas.
 - Notiserna för nytt och klart projekt är testade med påhittade sessioner, och animationen i webbläsaren.
-- Inte testat: telefonen, tid kvar med en riktig låt, att skapa och radera saker genom att klicka i byggaren.
+- Byggaren är genomklickad i Zen (Firefox-motorn): sidor, widgetar, skins, typsnitt, inställningar, ångra och återställ.
+- Inte testat: telefonen, tid kvar med en riktig låt, och att öppnade program alltid lägger sig främst (fungerade i två av försöken, men datorn användes samtidigt).
 
 ## Kvar
 
-- Prova på telefonen, sedan push.
+- Prova på telefonen.
 - Telefonen ska öppna panelen automatiskt när datorn startar (inte undersökt).
 
 ## Bra att veta

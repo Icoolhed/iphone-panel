@@ -3,7 +3,45 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 Add-Type -Name Keys -Namespace Panel -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, System.UIntPtr extra);'
-Add-Type -Namespace Panel -Name Pc -MemberDefinition '[DllImport("user32.dll")] public static extern bool LockWorkStation();'
+Add-Type -Namespace Panel -Name Pc -MemberDefinition '[DllImport("user32.dll")] public static extern bool LockWorkStation(); [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int process);'
+# Brings the window that a button opened to the front. Windows otherwise leaves it behind the others.
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+namespace Panel {
+  public static class Front {
+    delegate bool Each(IntPtr w, IntPtr x);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Each f, IntPtr x);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr w);
+    [DllImport("user32.dll")] static extern int GetWindowTextLength(IntPtr w);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr w);
+    [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr w);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w, IntPtr p);
+    [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool on);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr w, int what, out int value, int size);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    static HashSet<IntPtr> before; static DateTime until;
+    static HashSet<IntPtr> Now() { var all = new HashSet<IntPtr>(); EnumWindows((w, x) => { if (IsWindowVisible(w) && GetWindowTextLength(w) > 0) all.Add(w); return true; }, IntPtr.Zero); return all; }
+    public static void Remember() { before = Now(); until = DateTime.Now.AddSeconds(8); }
+    // Called a few times after a button has opened something.
+    public static bool Raise() {
+      if (before == null) return false;
+      if (DateTime.Now > until) { before = null; return false; }
+      var front = GetForegroundWindow();
+      foreach (var w in Now()) {
+        int hidden = 0; DwmGetWindowAttribute(w, 14, out hidden, 4); // Store apps make a hidden window first.
+        if (hidden != 0 || before.Contains(w)) continue;
+        uint a = GetCurrentThreadId(), b = GetWindowThreadProcessId(front, IntPtr.Zero);
+        if (front != w) { AttachThreadInput(a, b, true); try { BringWindowToTop(w); SetForegroundWindow(w); } finally { AttachThreadInput(a, b, false); } }
+        if (GetForegroundWindow() == w) { before = null; return true; }
+      }
+      return false;
+    }
+  }
+}
+'@
 # Mute state of the default speakers (flow 0) and microphone (flow 1).
 Add-Type -TypeDefinition @'
 using System;
@@ -15,7 +53,7 @@ namespace Panel {
   [Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
   interface IDevice { [PreserveSig] int Activate(ref Guid id, int context, IntPtr args, [MarshalAs(UnmanagedType.IUnknown)] out object result); }
   [Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-  interface IVolume { int A(); int B(); int C(); int D(); int E(); int F();
+  interface IVolume { int A(); int B(); int C(); int D(); [PreserveSig] int SetLevel(float level, IntPtr context); int F();
     [PreserveSig] int GetLevel(out float level); int H(); int I(); int J(); int K();
     [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, IntPtr context);
     [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute); }
@@ -28,6 +66,7 @@ namespace Panel {
     }
     public static bool Muted(int flow) { bool m; Marshal.ThrowExceptionForHR(Volume(flow, 1).GetMute(out m)); return m; }
     public static int Level() { float v; Marshal.ThrowExceptionForHR(Volume(0, 1).GetLevel(out v)); return (int)Math.Round(v * 100); }
+    public static void SetLevel(int percent) { Marshal.ThrowExceptionForHR(Volume(0, 1).SetLevel(Math.Max(0, Math.Min(100, percent)) / 100f, IntPtr.Zero)); }
     // Both the normal and the call microphone, which can be different devices.
     public static void ToggleMic() { bool m = !Muted(1); Volume(1, 1).SetMute(m, IntPtr.Zero); Volume(1, 2).SetMute(m, IntPtr.Zero); }
   }
@@ -36,7 +75,7 @@ namespace Panel {
 function Send-Key($vk, $flags) { [Panel.Keys]::keybd_event($vk, 0, $flags, [UIntPtr]::Zero) }
 # "win+shift+s" to key codes.
 function Get-KeyCode($name) {
-  $known = @{ win = 0x5B; shift = 0x10; ctrl = 0x11; alt = 0x12; enter = 0x0D; esc = 0x1B; space = 0x20; tab = 0x09; period = 0xBE; delete = 0x2E; home = 0x24; end = 0x23; left = 0x25; up = 0x26; right = 0x27; down = 0x28; printscreen = 0x2C }
+  $known = @{ win = 0x5B; shift = 0x10; ctrl = 0x11; alt = 0x12; enter = 0x0D; esc = 0x1B; space = 0x20; tab = 0x09; period = 0xBE; plus = 0xBB; delete = 0x2E; home = 0x24; end = 0x23; left = 0x25; up = 0x26; right = 0x27; down = 0x28; printscreen = 0x2C }
   if ($known.ContainsKey($name)) { return $known[$name] }
   if ($name -match '^f(\d+)$') { return 0x6F + [int]$Matches[1] }
   if ($name -match '^[a-z0-9]$') { return [int][char]$name.ToUpper() }
@@ -54,7 +93,7 @@ $propType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMedi
 $mgr = Wait-Op ($mgrType::RequestAsync()) $mgrType
 $streamType = [Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime]
 $asStream = [System.IO.WindowsRuntimeStreamExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsStreamForRead' -and $_.GetParameters().Count -eq 1 } | Select-Object -First 1
-$artTrack = ''; $artTries = 0
+$artTrack = ''; $artTries = 0; $net = $null
 function Read-Art($thumbnail) {
   if (-not $thumbnail) { return '' }
   $s = $asStream.Invoke($null, @((Wait-Op ($thumbnail.OpenReadAsync()) $streamType)))
@@ -71,15 +110,26 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       [Panel.Keys]::keybd_event($keys[$line], 0, 3, [UIntPtr]::Zero)
     } elseif ($line -eq 'mic') { $out.command = $true; [Panel.Audio]::ToggleMic()
     } elseif ($line -eq 'lock') { $out.command = $true; [void][Panel.Pc]::LockWorkStation()
-    } elseif ($line.StartsWith('open ')) { $out.command = $true; Start-Process $line.Substring(5)
+    } elseif ($line.StartsWith('level ')) { $out.command = $true; [Panel.Audio]::SetLevel([int]$line.Substring(6))
+    } elseif ($line.StartsWith('open ')) { $out.command = $true
+      # Windows only lets a program that has just had a key pressed come to the front. 0xE8 is a key that means nothing.
+      Send-Key 0xE8 0; Send-Key 0xE8 2; [void][Panel.Pc]::AllowSetForegroundWindow(-1)
+      $what = $line.Substring(5); [Panel.Front]::Remember()
+      if ($what.StartsWith('shell:')) { Start-Process explorer.exe $what } else { Start-Process $what }
     } elseif ($line.StartsWith('key ')) {
       $out.command = $true
       $codes = @($line.Substring(4).Split('+') | ForEach-Object { Get-KeyCode $_.Trim().ToLower() })
       foreach ($c in $codes) { Send-Key $c 0 }
       [array]::Reverse($codes)
       foreach ($c in $codes) { Send-Key $c 2 }
+    } elseif ($line -eq 'front') { $out.command = $true; [void][Panel.Front]::Raise()
     } else {
       try { $out.muted = [Panel.Audio]::Muted(0); $out.volume = [Panel.Audio]::Level(); $out.micMuted = [Panel.Audio]::Muted(1) } catch {}
+      # What has come and gone since the computer started, on the connection that leads out.
+      try {
+        if (-not $net -or $net.OperationalStatus -ne 'Up') { $net = [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | Where-Object { $_.OperationalStatus -eq 'Up' -and ($_.GetIPProperties().GatewayAddresses | Where-Object { $_.Address.ToString() -ne '0.0.0.0' }) } | Select-Object -First 1 }
+        if ($net) { $n = $net.GetIPv4Statistics(); $out.bytesIn = $n.BytesReceived; $out.bytesOut = $n.BytesSent }
+      } catch { $net = $null }
       $s = $mgr.GetCurrentSession()
       if ($s) {
         $p = Wait-Op ($s.TryGetMediaPropertiesAsync()) $propType

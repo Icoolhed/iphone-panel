@@ -4,9 +4,10 @@ import os from 'node:os'
 import fs from 'node:fs'
 import path from 'node:path'
 import { randomBytes, createHash } from 'node:crypto'
-import { local, fonts, builder as makeBuilder } from './builder.mjs'
+import { local, fonts, builder as makeBuilder, arranged } from './builder.mjs'
 import { projects as makeProjects } from './projects.mjs'
 import github from './github.mjs'
+import weather from './weather.mjs'
 import { execFile, spawn, spawnSync } from 'node:child_process'
 import readline from 'node:readline'
 import { fileURLToPath } from 'node:url'
@@ -53,6 +54,15 @@ function readGpu() {
     })
 }
 
+// Bytes since last time become bytes a second.
+let counted
+function traffic(down, up) {
+  const now = Date.now()
+  if (!Number.isFinite(down)) return
+  if (counted && now - counted.at < 900) return // Two readings close together say little.
+  if (counted && down >= counted.down && up >= counted.up) state.net = { down: (down - counted.down) / (now - counted.at) * 1000, up: (up - counted.up) / (now - counted.at) * 1000 }
+  counted = { down, up, at: now }
+}
 // One helper reads and one presses, so a button never waits for a slow answer from a music player.
 let helper, hands
 function start(use) {
@@ -65,7 +75,8 @@ function start(use) {
       if (m.error) console.error('media:', m.error)
       else if (!m.command) {
         // The cover is only sent when it may have changed. The panel fetches it by its id.
-        const { art: cover, ...media } = m
+        const { art: cover, bytesIn, bytesOut, ...media } = m
+        traffic(bytesIn, bytesOut)
         if (cover !== undefined || !m.title) art = Buffer.from(cover || '', 'base64')
         state.media = { ...media, art: art.length ? createHash('sha1').update(art).digest('hex') : '' }
       }
@@ -79,6 +90,8 @@ start(h => { helper = h }); start(h => { hands = h })
 function act(line) {
   hands.stdin.write(line + '\n')
   for (const ms of [60, 250, 600, 1200]) setTimeout(() => helper.stdin.write('now\n'), ms)
+  // A program takes a while to show its window.
+  if (line.startsWith('open ')) for (const ms of [300, 700, 1200, 2000, 3500, 5500, 7500]) setTimeout(() => hands.stdin.write('front\n'), ms)
 }
 
 // Reads the computer only while a panel is open.
@@ -103,6 +116,21 @@ setInterval(async () => {
 }, 2000)
 
 // Hands over to a fresh copy of itself, but only if the new code can be read.
+// Disks and the weather are only read for the widgets that show them.
+const used = show => list('widgets', '.json').map(f => json('widgets/' + f, {})).filter(w => w.show === show && w.with).map(w => String(w.with))
+const skies = new Map()
+setInterval(async () => {
+  if (Date.now() - lastSeen > 10000) return
+  state.uptime = os.uptime(); state.disks = {}
+  for (const d of used('disk')) if (/^[a-z]:?$/i.test(d)) try { const s = fs.statfsSync(d[0] + ':\\'); state.disks[d] = { free: s.bavail * s.bsize / 2 ** 30, total: s.blocks * s.bsize / 2 ** 30 } } catch {}
+  state.weather = {}
+  for (const city of used('weather')) {
+    const sky = skies.get(city) || skies.set(city, { next: 0 }).get(city)
+    if (Date.now() > sky.next) { sky.next = Date.now() + 1200000; weather(city).then(w => { sky.now = w }, e => { sky.next = Date.now() + 60000; console.error('weather:', e.message) }) }
+    if (sky.now) state.weather[city] = sky.now
+  }
+}, 3000)
+
 const builder = makeBuilder(dir, projects, () => {
   if (fs.readdirSync(dir).some(f => f.endsWith('.mjs') && spawnSync(process.execPath, ['--check', path.join(dir, f)], { windowsHide: true }).status)) return console.error('restart: the new code has an error')
   for (const h of [helper, hands]) { h.removeAllListeners('exit'); h.kill() }
@@ -119,14 +147,15 @@ const sum = data => createHash('sha1').update(data).digest('hex').slice(0, 10)
 const LIB = ['buttons.js', 'announce.js', 'field.js']
 function config(preview) {
   const settings = { language: 'en', font: '', numbers: '', weight: '', night: '', announce: '', field: '', ...json('settings.json', {}) }
+  const inUse = new Set(list('pages', '.json').flatMap(f => Object.values(json('pages/' + f, {}).layout || {}).map(w => w.font)))
   const known = list('languages', '.json').includes(settings.language + '.json')
   return {
     // A change to the panel itself is the only thing that loads it again.
     app: sum(read('index.html') + LIB.map(f => read('lib', f)).join('')),
-    settings, fonts: fonts(dir).filter(f => f.id === settings.font || f.id === settings.numbers),
+    settings, fonts: fonts(dir).filter(f => f.id === settings.font || f.id === settings.numbers || inUse.has(f.id)),
+    ...preview && { inter: fonts(dir).find(f => f.id === 'inter')?.faces },
     language: { locale: 'en-GB', words: {}, ...json(`languages/${known ? settings.language : 'en'}.json`, {}) },
-    // The clock comes first, then the projects, then the rest.
-    pages: list('pages', '.js', '.json').toSpliced(1, 0, ...projects.pages(preview)).map(file => file.project ? file : file.endsWith('.js') ? { file, title: file.replace(/^\d+-|\.js$/g, ''), v: sum(read('pages', file)) }
+    pages: arranged(dir, projects, preview).map(file => file.project ? file : file.endsWith('.js') ? { file, title: file.replace(/^\d+-|\.js$/g, ''), v: sum(read('pages', file)) }
       : { title: 'Broken: ' + file, widgets: [], ...json('pages/' + file, {}), file }),
     skins: list('skins', '.css').map(file => ({ file, css: read('skins', file) })),
     widgets: list('widgets', '.json').map(f => ({ label: 'Error in ' + f, ...json('widgets/' + f), name: f.slice(0, -5) })),
@@ -185,6 +214,7 @@ function panel(req, res, preview, what, arg) {
   }
   if (req.method === 'POST' && preview) return send(res, 204, 'text/plain')
   if (req.method === 'POST' && what === 'do' && commands.has(arg)) { act(arg); return send(res, 204, 'text/plain') }
+  if (req.method === 'POST' && what === 'level' && /^(100|\d{1,2})$/.test(arg)) { act('level ' + arg); return send(res, 204, 'text/plain') }
   if (req.method === 'POST' && what === 'widget' && press(arg)) return send(res, 204, 'text/plain')
   send(res, 404, 'text/plain', 'Not found')
 }

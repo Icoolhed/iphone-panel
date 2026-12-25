@@ -8,21 +8,22 @@
   :root { color-scheme: dark; }
   body { background: #0b0b0c; color: #ececec; font: 14px/1.35 "Segoe UI", system-ui, sans-serif; padding: 18px 24px 48px; }
   #app { max-width: 844px; margin: 0 auto; }
-  button, input, select { font: inherit; color: inherit; background: #1a1a1c; border: 1px solid transparent; border-radius: 7px; padding: 7px 12px; min-height: 34px; }
+  button, input, select, textarea { font: inherit; color: inherit; background: #1a1a1c; border: 1px solid transparent; border-radius: 7px; padding: 7px 12px; min-height: 34px; }
   button { cursor: pointer; } button:hover { background: #252528; } button:active { background: #2e2e32; } button:disabled { opacity: .35; cursor: default; }
   :focus-visible { outline: 2px solid #ececec; outline-offset: 2px; }
   .on, .on:hover { background: #ececec; color: #0b0b0c; }
-  nav { display: flex; gap: 2px; margin: 0 0 14px -12px; }
+  nav { display: flex; gap: 2px; margin: 0 0 0 -12px; }
   nav button, nav button:hover { background: none; color: #8d8d92; } nav button:hover { color: #ececec; } nav button.on, nav button.on:hover { background: none; color: #fff; font-weight: 600; }
   .screen { position: relative; aspect-ratio: 844 / 390; border-radius: 22px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px #2b2b2e; }
   iframe { position: absolute; top: 0; left: 0; width: 844px; height: 390px; border: 0; transform-origin: 0 0; }
   #ghost { position: absolute; border: 2px solid #fff; border-radius: 8px; background: #ffffff1c; pointer-events: none; } #ghost.no { border-color: #ff5a50; background: #ff5a5022; } #ghost[hidden] { display: none; }
   .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  #strip { margin: 14px 0 22px; } #strip button { touch-action: none; } #strip .held { opacity: .5; }
+  #strip { margin: 14px 0 22px; } #strip button { touch-action: none; } #strip [data-page] { user-select: none; -webkit-user-select: none; } #strip.pulling button { transition: transform .16s; cursor: grabbing; } #strip.pulling .held { transition: none; position: relative; z-index: 2; box-shadow: 0 6px 18px #000; }
   .cols { display: grid; grid-template-columns: 1fr 260px; gap: 32px; align-items: start; }
   h2 { font-size: 13px; font-weight: 400; color: #8d8d92; margin: 16px 0 6px; } h2:first-child { margin-top: 0; }
   .chip { display: inline-flex; align-items: center; gap: 8px; } .chip svg { width: 18px; height: 18px; flex: none; }
   svg { fill: currentColor; display: block; }
+  .found { display: grid; gap: 2px; margin: -6px 0 12px; } .found:empty { display: none; } .found button { text-align: left; }
   .field { display: grid; gap: 5px; margin-bottom: 12px; color: #8d8d92; } .field > * { color: #ececec; width: 100%; }
   .icons { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; } .icons button { padding: 0; height: 34px; display: grid; place-items: center; background: none; } .icons button:hover { background: #252528; } .icons .on { background: #ececec; } .icons svg { width: 20px; height: 20px; }
   .narrow { max-width: 300px; }
@@ -32,12 +33,13 @@
   .font { height: 92px; padding: 8px; display: grid; grid-template-rows: 1fr auto; place-items: center; overflow: hidden; } .font b { font-size: 32px; line-height: 1.2; font-weight: 500; white-space: nowrap; } .font small { color: #8d8d92; font-size: 12px; white-space: nowrap; } .font.on small { color: #444; }
   .words { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0 14px; margin-top: 16px; }
   .gap { width: 12px; }
+  body header { margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; } #undo:disabled { opacity: .35; }
   #note { color: #ff8078; } #note:not(:empty) { margin-bottom: 12px; display: flex; gap: 12px; align-items: center; } #note button { color: #ececec; }
   @media (max-width: 720px) { .cols { grid-template-columns: 1fr; } }
 </style>
 <style id="faces"></style>
 <div id="app">
-  <nav id="nav"></nav>
+  <header><nav id="nav"></nav><button id="undo" type="button">Undo</button></header>
   <div id="note" role="status"></div>
   <div class="screen"><iframe title="Preview"></iframe><div id="ghost" hidden></div></div>
   <div id="strip" class="row"></div>
@@ -77,9 +79,11 @@
 
   // Makes a change here the way the server will make it in the files.
   function here({ op, kind, name, data: value }) {
-    const put = (list, key, id, item) => { const i = list.findIndex(x => x[key] === id); if (i < 0) list.push(item); else list[i] = item; list.sort((a, b) => a[key] < b[key] ? -1 : 1) }
+    if (op === 'undo' || op === 'reset') return
+    if (op === 'rename') { data.skins.find(s => s.name === name).name = value; return }
+    const put = (list, key, id, item) => { const i = list.findIndex(x => x[key] === id); if (i < 0) list.push(item); else list[i] = item; if (list !== data.pages) list.sort((a, b) => a[key] < b[key] ? -1 : 1) }
     if (op === 'order') {
-      data.pages = value.map((f, i) => ({ ...data.pages.find(p => p.file === f), file: `${String(i + 1).padStart(2, '0')}-${plain(f)}` }))
+      data.pages = value.map(f => data.pages.find(p => p.file === f)); data.settings.order = value.join()
     } else if (op === 'delete') {
       if (kind === 'page') data.pages = data.pages.filter(p => p.file !== name + '.json')
       if (kind === 'skin') data.skins = data.skins.filter(s => s.name !== name)
@@ -117,10 +121,17 @@
       waiting--; draw(); frame.contentWindow.load?.(true)
     })
   }
+  const undo = async () => {
+    const open = data.pages[page]?.file
+    await send({ op: 'undo' })
+    const i = data.pages.findIndex(p => p.file === open)
+    if (i >= 0) page = i
+    draw()
+  }
   const save = (kind, name, value) => send({ op: 'save', kind, name, data: value })
   // While you type or pull a color, it is saved when you pause.
   function type(kind, name, value) {
-    const body = { op: 'save', kind, name, data: value }, key = kind + name
+    const body = { op: 'save', kind, name, data: value, typed: true }, key = kind + name
     here(body); draw()
     clearTimeout(typed.get(key)?.timer)
     typed.set(key, { body, timer: setTimeout(() => { typed.delete(key); post(body) }, 300) })
@@ -145,14 +156,16 @@
     if (!s) { s = doc.createElement('style'); s.id = 'picked'; doc.documentElement.append(s) }
     s.textContent = tab !== 'Pages' ? '' : `[data-widget] { cursor: grab; } [data-widget]:hover { outline: 1px solid #ffffff55; outline-offset: 4px; border-radius: 6px !important; }
       [data-widget].lifted { position: relative; z-index: 9; opacity: .8; }
-      [data-widget]:hover::after { content: ''; position: absolute; right: -2px; bottom: -2px; width: 12px; height: 12px; border: solid #fff; border-width: 0 3px 3px 0; border-radius: 0 0 5px 0; } [data-widget] { position: relative; }`
+      [data-widget]:hover::after { content: ''; position: absolute; right: -2px; bottom: -2px; width: 12px; height: 12px; border: solid #fff; border-width: 0 3px 3px 0; border-radius: 0 0 5px 0; } [data-widget]:not(.song) { position: relative; } .stage .song:hover::after { display: none; }`
       + (picked ? `[data-widget="${CSS.escape(picked)}"] { outline: 2px solid #fff !important; outline-offset: 4px; border-radius: 6px !important; }` : '')
   }
   // A page has 12 columns and 6 rows. A widget is moved by pulling it and resized by its corner, right in the preview.
   const COLS = 12, ROWS = 6, hits = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
-  const sizes = { clock: [6, 2], date: [3, 2], cpu: [4, 3], gpu: [4, 3], ram: [4, 3], song: [7, 2], contributions: [12, 3], minute: [12, 1] }
-  const small = { cpu: [2, 1], gpu: [2, 1], ram: [2, 1], clock: [2, 1], song: [3, 1], contributions: [6, 2], minute: [2, 1] }
-  const least = name => small[data.widgets.find(w => w.name === name)?.show] || [1, 1]
+  const sizes = { clock: [6, 2], date: [3, 2], cpu: [4, 3], gpu: [4, 3], ram: [4, 3], song: [7, 2], contributions: [12, 3], minute: [12, 1], volume: [6, 1], stopwatch: [4, 2], note: [6, 2], calendar: [4, 4], net: [4, 2], countdown: [4, 2], zone: [4, 2], uptime: [4, 2] }
+  const small = { cpu: [2, 1], gpu: [2, 1], ram: [2, 1], clock: [2, 1], song: [3, 1], contributions: [6, 2], minute: [2, 1], volume: [3, 1], calendar: [3, 3] }
+  const least = name => { const w = data.widgets.find(w => w.name === name); return small[w?.show] || (w?.show ? [2, 1] : [1, 1]) }
+  // These have no place of their own on a page that arranges itself, so it gets a fixed layout.
+  const PLACED = ['volume', 'stopwatch', 'note', 'calendar', 'minute']
   // The free place nearest to where it wants to be, smaller if it has to.
   function room(taken, [x, y, w, h], [minW, minH]) {
     for (let cut = 0; cut < 12; cut++) {
@@ -179,11 +192,29 @@
     next[name] = { ...next[name], at }
     return next
   }
+  // Finds a place for a new widget. On a full page the largest ones give up a little at a time.
+  function squeeze(layout, want, min) {
+    const next = Object.fromEntries(Object.entries(layout).map(([n, p]) => [n, { ...p, at: [...p.at] }]))
+    for (let i = 0; i < 80; i++) {
+      const spot = room(Object.values(next).map(p => p.at), want, min)
+      if (spot) return [next, spot]
+      const [n, p] = Object.entries(next).filter(([n, p]) => p.at[2] > least(n)[0] || p.at[3] > least(n)[1]).sort((a, b) => b[1].at[2] * b[1].at[3] - a[1].at[2] * a[1].at[3])[0] || []
+      if (!p) break
+      const [w, h] = least(n)
+      if (p.at[3] > h && (p.at[3] * 2 >= p.at[2] || p.at[2] <= w)) p.at[3]--; else p.at[2]--
+    }
+    return [layout]
+  }
   const cell = () => { const v = inside().querySelector('.page:not([style*="hidden"]) .widgets').getBoundingClientRect(), s = 28; return { left: v.left + s, top: v.top + 22, w: (v.width - 2 * s + 16) / COLS, h: (v.height - 42) / ROWS } }
   // A page that arranges itself is measured as it looks, so nothing jumps when you start to move things.
   function layoutNow() {
     const p = data.pages[page]
     if (p.layout) return p.layout
+    // The page with the large cover keeps it on the left, and everything else to the right of it.
+    if (inside().querySelector('.page:not([style*="hidden"]) .stage')) {
+      const of = f => p.widgets.filter(n => f(data.widgets.find(w => w.name === n) || {})), deck = of(w => /^(prev|play|next)$/.test(w.do)), song = of(w => w.show === 'song')[0], rest = p.widgets.filter(n => n !== song && !deck.includes(n)).slice(0, 7), wide = Math.floor(7 / rest.length)
+      return Object.fromEntries([[song, { at: [5, 0, 7, 3], look: 'wide' }], ...deck.map((n, i) => [n, { at: [5 + i * 2, 3, 2, 2], look: 'icon' }]), ...rest.map((n, i) => [n, { at: [5 + i * wide, 5, wide, 1], look: 'icon' }])])
+    }
     const g = cell(), out = {}, taken = []
     const seen = p.widgets.map(name => {
       const e = [...inside().querySelectorAll(`[data-widget="${CSS.escape(name)}"]`)].find(e => e.getClientRects().length && e.getBoundingClientRect().left > -5 && e.getBoundingClientRect().left < 840)
@@ -226,7 +257,7 @@
       }
       const g = cell(), [x, y, w, h] = held.from, cols = Math.round(dx / g.w), rows = Math.round(dy / g.h), [mw, mh] = least(held.name)
       held.to = held.size ? [x, y, Math.max(mw, Math.min(COLS - x, w + cols)), Math.max(mh, Math.min(ROWS - y, h + rows))] : [Math.max(0, Math.min(COLS - w, x + cols)), Math.max(0, Math.min(ROWS - h, y + rows)), w, h]
-      if (!held.size) { held.w.classList.add('lifted'); held.w.style.transform = `translate(${dx}px, ${dy}px)` }
+      if (!held.size && !held.w.matches('.stage .song')) { held.w.classList.add('lifted'); held.w.style.transform = `translate(${dx}px, ${dy}px)` }
       held.next = put(held.layout, held.name, held.to); aim(held.to, held.next)
     }, true)
     const drop = e => {
@@ -250,9 +281,10 @@
   })
   // Arrow keys move the picked widget, and with Shift they resize it.
   function key(e) {
+    if (e.view !== window && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return undo() }
     if (e.key === 'Escape' && picked) { picked = ''; return draw() }
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
-    if (!d || !picked || tab !== 'Pages' || /^(INPUT|SELECT)$/.test(e.target.tagName)) return
+    if (!d || !picked || tab !== 'Pages' || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return
     e.preventDefault()
     const layout = layoutNow(), p = layout[picked]
     if (!p) return
@@ -267,25 +299,46 @@
   // Pages
   const change = changes => { const { file, ...now } = data.pages[page]; return save('page', bare(file), { ...now, ...changes }) }
   const widget = () => data.widgets.find(w => w.name === picked)
-  function move(from, to) {
-    const files = data.pages.map(p => p.file)
-    if (to < 0 || to >= files.length || to === from) return
-    files.splice(to, 0, ...files.splice(from, 1)); page = to
-    send({ op: 'order', data: files })
+  // Pull a page to its place. Nothing in the row is moved for real until you let go, so the pull is never lost.
+  let pulling = false
+  function pull(b, i, e) {
+    if (e.button) return
+    const row = b.parentElement, all = [...row.querySelectorAll('[data-page]')], home = row.getBoundingClientRect(), x = e.clientX, y = e.clientY
+    const boxes = all.map(o => { const q = o.getBoundingClientRect(); return { x: q.left - home.left, y: q.top - home.top, w: q.width, h: q.height } })
+    const gap = parseFloat(getComputedStyle(row).columnGap) || 6, down = parseFloat(getComputedStyle(row).rowGap) || 6
+    let to = i, on = false
+    // Where every page lands when the pulled one is put at place n.
+    const lay = n => {
+      const order = all.map((_, k) => k).filter(k => k !== i); order.splice(n, 0, i)
+      let left = 0, top = 0; const out = []
+      for (const k of order) { if (left && left + boxes[k].w > home.width + 1) { left = 0; top += boxes[k].h + down } out[k] = { x: left, y: top }; left += boxes[k].w + gap }
+      return out
+    }
+    const go = e => {
+      const dx = e.clientX - x, dy = e.clientY - y
+      if (!on) { if (Math.hypot(dx, dy) < 6) return; on = pulling = true; row.classList.add('pulling'); b.classList.add('held') }
+      const cx = boxes[i].x + boxes[i].w / 2 + dx, cy = boxes[i].y + boxes[i].h / 2 + dy
+      let far = Infinity
+      all.forEach((_, n) => { const at = lay(n)[i], d = Math.hypot(at.x + boxes[i].w / 2 - cx, (at.y + boxes[i].h / 2 - cy) * 3); if (d < far - .5) { far = d; to = n } })
+      const at = lay(to)
+      all.forEach((o, k) => { o.style.transform = k === i ? `translate(${dx}px, ${dy}px)` : `translate(${at[k].x - boxes[k].x}px, ${at[k].y - boxes[k].y}px)` })
+    }
+    const stop = e => {
+      for (const [n, f] of [['pointermove', go], ['pointerup', stop], ['pointercancel', stop], ['blur', stop]]) removeEventListener(n, f)
+      if (!on) return
+      pulling = false; b.pulled = performance.now(); row.classList.remove('pulling'); b.classList.remove('held'); for (const o of all) o.style.transform = ''
+      if (e.type === 'pointerup' && to !== i) {
+        const files = data.pages.map(p => p.file), open = files[page]
+        files.splice(to, 0, ...files.splice(i, 1)); page = files.indexOf(open)
+        send({ op: 'order', data: files })
+      } else draw()
+    }
+    for (const [n, f] of [['pointermove', go], ['pointerup', stop], ['pointercancel', stop], ['blur', stop]]) addEventListener(n, f)
   }
   function pageStrip() {
     return [data.pages.map((p, i) => {
-      const b = button(p.title, () => { if (!b.moved) { page = i; picked = ''; draw() } }, { className: i === page ? 'on' : '' })
-      let x
-      b.onpointerdown = e => { x = e.clientX; b.moved = false }
-      b.onpointermove = e => {
-        if (x === undefined || !e.buttons || (!b.moved && Math.abs(e.clientX - x) < 6)) return
-        if (!b.moved) { b.moved = true; b.setPointerCapture(e.pointerId); b.classList.add('held') }
-        const to = document.elementsFromPoint(e.clientX, e.clientY).find(o => o !== b && o.parentElement === b.parentElement && o.dataset.page)
-        if (to) { const all = [...b.parentElement.children]; to[all.indexOf(b) < all.indexOf(to) ? 'after' : 'before'](b) }
-      }
-      b.onpointerup = () => { x = undefined; if (b.moved) { b.classList.remove('held'); const to = [...b.parentElement.children].indexOf(b); move(i, to) } }
-      b.dataset.page = '1'
+      const b = button(p.title, () => { if (performance.now() - (b.pulled || -999) > 200) { page = i; picked = ''; draw() } }, { className: i === page ? 'on' : '' })
+      b.dataset.page = '1'; b.onpointerdown = e => pull(b, i, e); b.ondragstart = e => e.preventDefault()
       return b
     }), button('+', () => {
       const name = free(`${String(data.pages.length + 1).padStart(2, '0')}-page`, data.pages.map(p => bare(p.file)))
@@ -295,18 +348,20 @@
     }, { ariaLabel: 'New page' })]
   }
   const GITHUB = ['contributions', 'today', 'streak', 'year', 'prs']
-  const kinds = [['Shows', w => w.show && !GITHUB.includes(w.show)], ['GitHub', w => GITHUB.includes(w.show)], ['Controls', w => w.do || w.key], ['Timers', w => w.minutes], ['Opens', w => w.open !== undefined]]
+  const kinds = [['Shows', w => w.show && !GITHUB.includes(w.show)], ['GitHub', w => GITHUB.includes(w.show)], ['Sound and lock', w => w.do], ['Windows', w => w.key], ['Timers', w => w.minutes], ['Opens', w => w.open !== undefined]]
   function pageMiddle() {
     const p = data.pages[page]
     if (!p.widgets) return []
-    const full = p.layout ? !room(Object.values(p.layout).map(x => x.at), [0, 0, 1, 1], [1, 1]) : p.widgets.length >= 8, rest = data.widgets.filter(w => !p.widgets.includes(w.name))
+    const rest = data.widgets.filter(w => !p.widgets.includes(w.name))
     const add = name => {
       const p = data.pages[page], w = data.widgets.find(w => w.name === name)
       picked = name
-      const spot = p.layout && room(Object.values(p.layout).map(x => x.at), [0, 0, ...(sizes[w.show] || (w.show ? [3, 2] : [2, 1]))], [1, 1])
-      change({ widgets: [...p.widgets, name], ...spot && { layout: { ...p.layout, [name]: { at: spot } } } })
+      let layout = p.layout || (PLACED.includes(w.show) || p.widgets.length >= 8 ? layoutNow() : null), spot
+      if (layout) [layout, spot] = squeeze(layout, [0, 0, ...(sizes[w.show] || (w.show ? [3, 2] : [2, 1]))], least(name))
+      if (layout && !spot) { picked = ''; error = `There is no room for ${w.label}. Remove something first.`; return draw() }
+      error = ''
+      change({ widgets: [...p.widgets, name], ...spot && { layout: { ...layout, [name]: { at: spot } } } })
     }
-    if (full) return el('h2', { textContent: 'The page is full. Make something smaller or remove it to add more.' })
     return [kinds.map(([title, is]) => {
       const some = rest.filter(is)
       return some.length ? [el('h2', { textContent: title }), el('div', { className: 'row' }, some.map(w => el('button', { type: 'button', className: 'chip', onclick: () => add(w.name) }, w.icon && icon(w.icon, w.box), w.label)))] : []
@@ -315,8 +370,41 @@
       save('widget', name, { label: 'New widget', icon: i.d, box: i.box, open: 'https://' }); add(name)
     })]
   }
+  const CLOCK = [['plain', 'Digital'], ['number', 'Digital with name'], ['stack', 'Hours over minutes'], ['long', 'With seconds'], ['thousandths', 'With milliseconds'], ['analog', 'Analog'], ['hours', 'Only hours'], ['minutes', 'Only minutes'], ['seconds', 'Only seconds'], ['words', 'Chinese words']]
+  const MOVES = [['roll', 'Roll'], ['drop', 'Drop'], ['flip', 'Flip'], ['grow', 'Grow'], ['fade', 'Fade'], ['blur', 'Blur'], ['spin', 'Spin'], ['none', 'None']]
   const METER = [['curve', 'Number and curve'], ['number', 'Number'], ['bar', 'Bar'], ['ring', 'Ring']]
+  // What a widget did before you changed what it does, so changing back brings it back.
+  const before = {}
+  const WITH = { countdown: '2027-01-01', zone: 'Asia/Tokyo', disk: 'C:', note: '', weather: '' }
   const typeOf = w => ['do', 'key', 'open', 'minutes', 'show'].find(k => w[k] !== undefined) || 'open'
+  // Write the name of a program and choose it in the list, or write a web address.
+  let programs = []
+  fetch('/builder/programs').then(r => r.ok ? r.json() : []).then(list => { programs = list; keys.side = ''; if (data && document.activeElement?.closest('#side') === null) draw() }).catch(() => {})
+  function opens(w, name, write) {
+    const known = () => programs.find(p => p.open === widget()?.open)?.name
+    const box = el('input', { value: known() || (w.open === 'https://' ? '' : w.open), placeholder: 'Discord or youtube.com', autocomplete: 'off', spellcheck: false }), list = el('div', { className: 'found' })
+    const take = (open, label) => {
+      const now = widget()
+      list.replaceChildren(); clearTimeout(box.wait)
+      if (!now || now.name !== name) return
+      write({ open, ...label && (!now.label || /^New widget/.test(now.label)) && { label } })
+    }
+    const search = () => { const t = box.value.trim().toLowerCase().replace(/\.exe$/, ''); return t ? programs.filter(p => p.name.toLowerCase().includes(t)).sort((a, b) => b.name.toLowerCase().startsWith(t) - a.name.toLowerCase().startsWith(t) || a.name.length - b.name.length) : [] }
+    // Text that is not a program is an address, or something Windows knows how to open.
+    const done = () => {
+      const t = box.value.trim(), hit = search()[0]
+      if (!t || t === known() || t === widget()?.open) return list.replaceChildren()
+      if (/^[a-z][a-z0-9+.-]+:/i.test(t) || /^[a-z]:\\/i.test(t)) return take(t)
+      if (hit && hit.name.toLowerCase() === t.toLowerCase().replace(/\.exe$/, '')) { box.value = hit.name; return take(hit.open, hit.name) }
+      if (/^[\w-]+(\.[\w-]+)+(\/|$)/.test(t) && !/\.(exe|lnk|bat|cmd)$/i.test(t)) { box.value = 'https://' + t; return take(box.value) }
+      if (hit) { box.value = hit.name; return take(hit.open, hit.name) }
+      take(t)
+    }
+    box.oninput = () => list.replaceChildren(...search().slice(0, 6).map(p => el('button', { type: 'button', textContent: p.name, onpointerdown: e => { e.preventDefault(); box.value = p.name; take(p.open, p.name) } })))
+    box.onkeydown = e => { if (e.key === 'Enter') done() }
+    box.onblur = done
+    return Object.assign(box, { found: list })
+  }
   function pageSide() {
     const p = data.pages[page], w = widget()
     if (!p.widgets) return []
@@ -324,26 +412,38 @@
       field('Page name', input(p.title, title => { const { file, ...now } = data.pages[page]; type('page', bare(file), { ...now, title }) })),
       field('Background', select(p.field || '', [['', 'Same as the others'], ['waves', 'Waves'], ['lines', 'Contour lines'], ['stars', 'Stars'], ['off', 'Off']], v => change({ field: v || undefined }))),
       p.layout && button('Arrange by itself', () => change({ layout: undefined }), { disabled: p.widgets.length > 8 }), ' ',
+      data.originals?.includes(plain(bare(p.file))) && button('Reset page', () => send({ op: 'reset', name: bare(data.pages[page].file) })), ' ',
       button('Delete page', () => confirm(`Delete the page ${data.pages[page].title}?`) && send({ op: 'delete', kind: 'page', name: bare(data.pages[page].file) }))]
     const name = w.name, kind = typeOf(w), start = { do: 'mute', key: 'win+d', open: 'https://', minutes: 5, show: 'clock' }
     const clean = () => { const { name: _, ...now } = widget(); return now }
     const set = changes => save('widget', name, { ...clean(), ...changes }), write = changes => type('widget', name, { ...clean(), ...changes })
-    const retype = t => { const { do: a, key, open, minutes, show, ...look } = clean(); save('widget', name, { ...look, [t]: start[t] }) }
+    const retype = t => { const { do: a, key, open, minutes, show, with: b, ...look } = clean(), was = before[name] ||= {}; was[kind] = { [kind]: w[kind], ...b !== undefined && { with: b } }; save('widget', name, { ...look, ...was[t] || { [t]: start[t] } }) }
     const value = kind === 'do' ? select(w.do, [['mute', 'Mute'], ['mic', 'Mute mic'], ['play', 'Play / pause'], ['next', 'Next'], ['prev', 'Previous'], ['volup', 'Volume up'], ['voldown', 'Volume down'], ['lock', 'Lock PC']], v => set({ do: v }))
-      : kind === 'show' ? select(w.show, [['clock', 'Time'], ['date', 'Date'], ['cpu', 'Processor'], ['gpu', 'Graphics'], ['ram', 'Memory'], ['song', 'Now playing'], ['minute', 'Minute line'], ['contributions', 'GitHub days'], ['today', 'GitHub today'], ['streak', 'GitHub streak'], ['year', 'GitHub total'], ['prs', 'GitHub pull requests']], v => set({ show: v }))
+      : kind === 'show' ? select(w.show, [['clock', 'Time'], ['date', 'Date'], ['cpu', 'Processor'], ['gpu', 'Graphics'], ['ram', 'Memory'], ['song', 'Now playing'], ['minute', 'Minute line'], ['contributions', 'GitHub days'], ['today', 'GitHub today'], ['streak', 'GitHub streak'], ['year', 'GitHub total'], ['prs', 'GitHub pull requests'],
+        ['weather', 'Weather'], ['calendar', 'Calendar'], ['countdown', 'Days until'], ['zone', 'Time elsewhere'], ['stopwatch', 'Stopwatch'], ['volume', 'Volume'], ['note', 'Note'], ['net', 'Network speed'], ['disk', 'Disk space'], ['uptime', 'Time since start']], v => set({ show: v, with: WITH[v] }))
       : kind === 'minutes' ? input(w.minutes, v => write({ minutes: Math.max(1, Number(v) || 1) }), { type: 'number', min: 1 })
-      : input(w[kind], v => write({ [kind]: v }))
+      : kind === 'open' ? opens(w, name, write) : input(w[kind], v => write({ [kind]: v }))
     // How it looks on this page. Choosing something fixes the page's layout, as moving does.
     const mine = p.layout?.[name] || {}, dress = changes => { const layout = layoutNow(); if (layout[name]) change({ layout: { ...layout, [name]: { ...layout[name], ...changes } } }) }
-    const looks = { clock: [['plain', 'Time only'], ['number', 'With its name']], date: [['number', 'Large day'], ['text', 'Whole date']], song: [['side', 'Cover and text'], ['text', 'Text'], ['cover', 'Cover']],
-      cpu: METER, gpu: METER, ram: METER }[w.show] || (w.show ? null : [['both', 'Icon and name'], ['icon', 'Icon'], ['name', 'Name']])
+    const looks = { clock: CLOCK, zone: [CLOCK[1], CLOCK[0], ...CLOCK.slice(2)], date: [['number', 'Large day'], ['text', 'Whole date']], song: [['side', 'Cover and text'], ['wide', 'Large cover'], ['text', 'Text'], ['cover', 'Cover']],
+      cpu: METER, gpu: METER, ram: METER, disk: METER.slice(1) }[w.show] || (w.show ? null : [['both', 'Icon and name'], ['icon', 'Icon'], ['name', 'Name']])
     const color = input(mine.color || '#ececec', v => { const e = inside().querySelector(`[data-widget="${CSS.escape(name)}"]`); e?.style.setProperty('--text', v); clearTimeout(color.wait); color.wait = setTimeout(() => dress({ color: v }), 300) }, { type: 'color' })
-    return [looks && field('Look', select(mine.look || looks[0][0], looks, look => dress({ look }))),
-      !['contributions', 'minute'].includes(w.show) && field('Side', select(mine.align || '', [['', 'Left'], ['center', 'Middle'], ['right', 'Right']], align => dress({ align: align || undefined }))),
+    const more = { countdown: ['Date', { type: 'date' }], disk: ['Drive'], weather: ['Place'], note: ['Text'] }[w.show]
+    const extra = more ? field(more[0], w.show === 'note' ? el('textarea', { value: w.with || '', rows: 4, oninput: e => write({ with: e.target.value }) }) : input(w.with || '', v => write({ with: v }), more[1]))
+      : w.show === 'zone' && field('Place', select(w.with, Intl.supportedValuesOf('timeZone').map(z => [z, z.split('/').reverse().join(', ').replaceAll('_', ' ')]).sort((a, b) => a[1] < b[1] ? -1 : 1), v => { const { name: _, ...now } = widget(); save('widget', name, { ...now, with: v, label: v.split('/').pop().replaceAll('_', ' ') }) }))
+    return [extra, looks && field('Look', select(mine.look || looks[0][0], looks, look => dress({ look }))),
+      // Millisecond and analog clocks already move all the time.
+      ['clock', 'zone'].includes(w.show) && !['thousandths', 'analog'].includes(mine.look) && field('Animation', select(mine.move || 'roll', MOVES, move => dress({ move }))),
+      w.show && !['clock', 'zone', 'date', 'song', 'minute', 'contributions', ...PLACED].includes(w.show) && ['number', 'curve'].includes(mine.look || looks?.[0][0] || 'number') && field('Animation', select(mine.move || 'none', MOVES, move => dress({ move: move === 'none' ? undefined : move }))),
+      w.show === 'song' && mine.look !== 'text' && field('Animation', select(mine.move || '', [['', 'None'], ['zoom', 'Slow zoom']], move => dress({ move: move || undefined }))),
+      ['clock', 'zone'].includes(w.show) && ['plain', 'number', 'long', 'thousandths'].includes(mine.look || looks[0][0]) && field('Between the numbers', select(mine.sep || ':', [[':', '12:30'], ['.', '12.30'], [',', '12,30'], ['·', '12·30'], ['-', '12-30'], [' ', '12 30']], sep => dress({ sep }))),
+      !['contributions', 'minute', 'volume', 'calendar'].includes(w.show) && field('Side', select(mine.align || '', [['', 'Left'], ['center', 'Middle'], ['right', 'Right']], align => dress({ align: align || undefined }))),
+      field('Font', select(mine.font || '', [['', 'Same as the page'], ...data.fonts.map(f => [f.id, `${f.group}: ${f.name}`])], font => dress({ font: font || undefined }))),
+      (['clock', 'zone', 'cpu', 'gpu', 'ram', 'disk', 'net', 'uptime', 'countdown', 'weather', 'date', 'today', 'streak', 'year', 'prs'].includes(w.show) && !['analog', 'words', 'text', 'bar', 'ring'].includes(mine.look)) && field('Numbers', select(mine.digits || '', [['', '0 1 2 3'], ['han', '〇 一 二 三'], ['formal', '零 壹 贰 叁'], ['arabic', '٠ ١ ٢ ٣'], ['hindi', '० १ २ ३'], ['thai', '๐ ๑ ๒ ๓']], digits => dress({ digits: digits || undefined }))),
       field('Color', color), mine.color && el('div', { style: 'margin: -4px 0 12px' }, button('Color from the skin', () => dress({ color: undefined }))),
       field('Name', input(w.label, label => write({ label }))),
       field('Does', select(kind, [['open', 'Opens'], ['key', 'Presses keys'], ['do', 'Controls'], ['minutes', 'Timer'], ['show', 'Shows']], retype)),
-      field({ open: 'Address or program', key: 'Keys', do: 'What', minutes: 'Minutes', show: 'What' }[kind], value),
+      field({ open: 'Program or website', key: 'Keys', do: 'What', minutes: 'Minutes', show: 'What' }[kind], value), value.found,
       kind !== 'show' && el('div', { className: 'icons' }, Object.entries(data.icons).map(([n, i]) => el('button', { type: 'button', title: n, ariaLabel: n, className: i.d === w.icon ? 'on' : '', onclick: () => set({ icon: i.d, box: i.box }) }, icon(i.d, i.box)))),
       el('div', { className: 'row', style: 'margin-top: 14px' },
         button('Remove from page', () => { const gone = picked; picked = ''; const p = data.pages[page], { [gone]: _, ...layout } = p.layout || {}; change({ widgets: p.widgets.filter(x => x !== gone), ...p.layout && { layout } }) }),
@@ -357,9 +457,11 @@
   function skinStrip() {
     return [data.skins.map((s, i) => {
       const sample = el('i', { textContent: '12' }); sample.style.cssText = `background: ${colorIn(s.css, 'bg')}; color: ${colorIn(s.css, 'text')}; border-color: ${colorIn(s.css, 'line')}; box-shadow: 0 0 0 1px #444`
-      return el('button', { type: 'button', className: 'swatch' + (i === skin ? ' on' : ''), onclick: () => { skin = i; draw() } }, sample, plain(s.name))
-    }), button('Copy', () => {
-      const s = data.skins[skin], name = free(`${String(data.skins.length + 1).padStart(2, '0')}-${plain(s.name)}-copy`, data.skins.map(x => x.name))
+      return el('button', { type: 'button', className: 'swatch' + (i === skin ? ' on' : ''), onclick: () => { clearTimeout(renaming); skin = i; draw() } }, sample, plain(s.name))
+    }), button('New skin', () => {
+      const s = data.skins[skin], root = plain(s.name).replace(/ \d+$/, ''), nr = Math.max(...data.skins.map(x => parseInt(x.name) || 0)) + 1
+      let n = 2; while (data.skins.some(x => plain(x.name).toLowerCase() === `${root} ${n}`.toLowerCase())) n++
+      const name = `${String(nr).padStart(2, '0')}-${root} ${n}`
       here({ op: 'save', kind: 'skin', name, data: s.css }); skin = data.skins.findIndex(x => x.name === name); save('skin', name, s.css)
     })]
   }
@@ -371,7 +473,17 @@
       type('skin', now.name, css)
     }, { type: 'color' }))))
   }
-  const skinSide = () => data.skins.length > 1 && button('Delete skin', () => { const s = data.skins[skin]; if (confirm(`Delete the skin ${s.name}?`)) send({ op: 'delete', kind: 'skin', name: s.name }) })
+  // The number in front keeps the skin's place in the row.
+  let renaming
+  function rename(value, quiet) {
+    clearTimeout(renaming)
+    const s = data.skins[skin], to = (s.name.match(/^\d+-/)?.[0] || '') + value.trim().replace(/\s+/g, ' ')
+    if (!value.trim() || to === s.name) return
+    if (!/^[\p{L}\p{N}][\p{L}\p{N} _-]{0,40}$/u.test(to)) { if (!quiet) { error = 'Use only letters, numbers and spaces in the name.'; draw() } return }
+    if (data.skins.some(x => x !== s && plain(x.name).toLowerCase() === value.trim().toLowerCase())) { if (!quiet) { error = 'That name is taken.'; draw() } return }
+    send({ op: 'rename', kind: 'skin', name: s.name, data: to })
+  }
+  const skinSide = () => [field('Name', el('input', { value: plain(data.skins[skin].name), maxLength: 30, oninput: e => { const { value } = e.target; clearTimeout(renaming); renaming = setTimeout(() => rename(value, true), 900) }, onblur: e => rename(e.target.value), onkeydown: e => { if (e.key === 'Enter') rename(e.target.value) } })), data.skins.length > 1 && button('Delete skin', () => { const s = data.skins[skin]; if (confirm(`Delete the skin ${s.name}?`)) send({ op: 'delete', kind: 'skin', name: s.name }) })]
 
   // Fonts. One group is shown at a time, so only its files are fetched.
   const setting = changes => save('settings', 'settings', { ...data.settings, ...changes })
@@ -391,7 +503,7 @@
   function fontMiddle() {
     const { fonts, settings } = data, now = settings[fontFor] || '', groups = [...new Set(fonts.map(f => f.group))], own = fonts.find(f => f.own && f.id === now)
     const tile = (id, name, css) => el('button', { type: 'button', className: 'font' + (now === id ? ' on' : ''), onclick: () => setting({ [fontFor]: id }) },
-      el('b', { textContent: fontFor === 'numbers' ? '09:41' : 'Aa Åö', style: `font-family: ${(css || 'inherit').replace(/"/g, "'")}` }), el('small', { textContent: name }))
+      el('b', { textContent: group === 'Chinese' && id ? (fontFor === 'numbers' ? '九点 41' : '时间 Aa') : fontFor === 'numbers' ? '09:41' : 'Aa Åö', style: `font-family: ${(css || 'inherit').replace(/"/g, "'")}` }), el('small', { textContent: name }))
     return [el('div', { className: 'row' }, groups.map(g => button(g, () => { group = g; draw() }, { className: g === group ? 'on' : '' })),
         own && button('Delete file', () => { if (confirm(`Delete the font ${own.name}?`)) { setting({ font: settings.font === own.id ? '' : settings.font, numbers: settings.numbers === own.id ? '' : settings.numbers }); send({ op: 'delete', kind: 'font', name: own.id }) } })),
       el('div', { className: 'fonts' }, tile('', fontFor === 'numbers' ? 'Same as the text' : 'From the skin'), fonts.filter(f => f.group === group).map(f => tile(f.id, f.name, f.css)))]
@@ -425,6 +537,7 @@
   // A part is made again only when what it shows has changed. Text you are typing is left out of the key, so the field stays yours.
   const keys = {}
   function part(id, key, make) {
+    if (id === 'strip' && pulling) return
     key = JSON.stringify([tab, key])
     if (keys[id] === key) return
     keys[id] = key
@@ -436,14 +549,15 @@
     page = Math.max(0, Math.min(page, data.pages.length - 1)); skin = Math.min(skin, data.skins.length - 1); project = Math.max(0, Math.min(project, data.projects.length - 1))
     if (!data.fonts.some(f => f.group === group)) group = (data.fonts.find(f => f.id === data.settings[fontFor]) || data.fonts.find(f => !f.own) || data.fonts[0]).group
     part('nav', '', () => ['Pages', 'Projects', 'Skins', 'Fonts', 'Settings'].map(t => button(t, () => { tab = t; draw() }, { className: t === tab ? 'on' : '' })))
+    $('undo').disabled = !data.undo && !waiting
     part('note', [error, data.old], () => error ? [error] : data.old === true ? ['The panel has been updated.', button('Restart', restart)] : data.old === undefined ? ['The panel is running an older version and needs a restart.'] : [])
     const p = data.pages[page], w = widget(), s = data.settings
     if (tab === 'Pages') {
       part('strip', [page, data.pages.map(p => [p.file, p.title])], pageStrip)
-      part('middle', [p.file, p.widgets, p.layout, data.widgets.map(({ label, open, key, minutes, ...w }) => [w, typeof open, typeof key, typeof minutes, p.widgets?.includes(w.name) ? 0 : label])], pageMiddle)
-      part('side', [p.file, w && p.widgets?.includes(picked) ? [picked, typeOf(w), w.do, w.show, w.icon, p.layout?.[picked]?.look, p.layout?.[picked]?.align, !!p.layout?.[picked]?.color] : [!!p.layout, p.field, p.widgets?.length]], pageSide)
+      part('middle', [p.file, p.widgets, p.layout, data.widgets.map(({ label, open, key, minutes, with: _, ...w }) => [w, typeof open, typeof key, typeof minutes, p.widgets?.includes(w.name) ? 0 : label])], pageMiddle)
+      part('side', [p.file, w && p.widgets?.includes(picked) ? [picked, typeOf(w), w.do, w.show, w.show === 'zone' && w.with, w.icon, p.layout?.[picked]?.look, p.layout?.[picked]?.sep, p.layout?.[picked]?.move, p.layout?.[picked]?.font, p.layout?.[picked]?.digits, p.layout?.[picked]?.align, !!p.layout?.[picked]?.color] : [!!p.layout, p.field, p.widgets?.length]], pageSide)
     } else if (tab === 'Skins') {
-      part('strip', [skin, data.skins], skinStrip); part('middle', data.skins[skin].name, skinMiddle); part('side', [data.skins[skin].name, data.skins.length], skinSide)
+      part('strip', [skin, data.skins], skinStrip); part('middle', data.skins[skin].name, skinMiddle); part('side', [skin, data.skins.length, document.activeElement?.closest('#side') ? '' : data.skins[skin].name], skinSide)
     } else if (tab === 'Fonts') {
       const css = data.fonts.flatMap(f => (f.faces || []).map(x => `@font-face { font-family: "${f.id}"; src: url("/builder/preview/fonts/${x.file}"); font-weight: ${x.weight} }`)).join('\n')
       if ($('faces').textContent !== css) $('faces').textContent = css
@@ -465,6 +579,8 @@
     }
     $('note').textContent = 'The panel did not start again.'
   }
+  $('undo').onclick = undo
+  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); undo() } })
   addEventListener('keydown', key)
   fetch('/builder/api').then(r => r.json()).then(d => { data = d; fit(); draw() })
 </script>

@@ -8,9 +8,21 @@
 <meta name="apple-mobile-web-app-title" content="Panel">
 <title>Panel</title>
 <style>
+  @property --bg { syntax: '<color>'; inherits: true; initial-value: #000; }
+  @property --text { syntax: '<color>'; inherits: true; initial-value: #ececec; }
+  @property --dim { syntax: '<color>'; inherits: true; initial-value: #9a9a9a; }
+  @property --track { syntax: '<color>'; inherits: true; initial-value: #242424; }
+  @property --press { syntax: '<color>'; inherits: true; initial-value: #2a2a2a; }
+  @property --line { syntax: '<color>'; inherits: true; initial-value: #b01522; }
+  @property --hot { syntax: '<color>'; inherits: true; initial-value: #e2202f; }
+  @property --hot-text { syntax: '<color>'; inherits: true; initial-value: #ff4b57; }
+  :root { transition: --bg .35s, --text .35s, --dim .35s, --track .35s, --press .35s, --line .35s, --hot .35s, --hot-text .35s; }
   * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; background: var(--bg, #000); color: var(--text); overflow: hidden; touch-action: none;
     font: 17px/1.25 var(--font); user-select: none; -webkit-user-select: none; }
+  :root { --safe-top: env(safe-area-inset-top); --safe-right: env(safe-area-inset-right); --safe-bottom: env(safe-area-inset-bottom); --safe-left: env(safe-area-inset-left); }
+  /* The preview has the margins of an iPhone on its side, and a font as wide as the iPhone's. */
+  .preview { --safe-right: 47px; --safe-left: 47px; --safe-bottom: 21px; }
   #field { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; transition: opacity .6s; }
   #field.away, .off #field { opacity: 0; }
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .28s; }
@@ -19,7 +31,7 @@
   .night #view { --text: #d8291c; --dim: #7d1a12; --track: #250704; --press: #330a06; --line: #5a120b; --hot: #ff5a45; --hot-text: #ff5a45; color: var(--text); }
   .night .cell { --text: #d8291c !important; }
   .off #view { opacity: 0; pointer-events: none; }
-  #track { height: 100%; display: flex; will-change: transform; transition: transform .5s cubic-bezier(.22, 1, .36, 1), opacity .25s; }
+  #track { height: 100%; display: flex; will-change: transform; transition: transform .5s cubic-bezier(.22, 1, .36, 1); }
   #track.drag { transition: none; }
   .page { flex: 0 0 100%; height: 100%; text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 5px var(--bg); }
   #where { position: fixed; top: 9px; left: 0; right: 0; height: 16px; font-size: 12px; color: var(--dim);
@@ -40,6 +52,7 @@
 <script>
   const $ = id => document.getElementById(id), base = location.pathname.replace(/\/$/, '')
   // Pages, widgets and skins are files on the computer. When one changes, only what it touches is made again.
+  const trial = base.startsWith('/builder'); document.documentElement.classList.toggle('preview', trial)
   let lastOk = Date.now(), version, app, stats, built = [], panelMode = 0
   const MODES = { waves: 0, lines: 1, stars: 2, off: -1 }
   // The builder's preview asks for a page and a skin in the address, and saves nothing.
@@ -81,7 +94,6 @@
     at = to - x / innerWidth
     built.forEach((b, i) => { const lap = Math.round(((before + at) / 2 - i) / n); b.root.style.transform = lap ? `translateX(${lap * n * 100}%)` : '' })
     $('track').style.transform = `translate3d(calc(${-100 * to}% + ${x}px), ${y}px, 0)`
-    $('track').style.opacity = 1 - Math.min(Math.abs(y) / 100, .6)
   }
   function turn(i) {
     near(); const n = names.length || 1
@@ -89,23 +101,17 @@
     place()
     dispatchEvent(new CustomEvent('turned', { detail: names[page] }))
   }
-  function wear(i) {
+  let settled
+  function wear(i, glide) {
     skin = (i + skins.length) % skins.length
-    $('skin').textContent = sheets[skin]
-    dispatchEvent(new Event('refit'))
+    $('skin').textContent = trial ? sheets[skin].replaceAll('-apple-system', '"inter"') : sheets[skin]
+    // What is drawn by hand reads the colors when they have arrived.
+    clearTimeout(settled)
+    if (glide) { lively = performance.now(); settled = setTimeout(() => dispatchEvent(new Event('refit')), 380) } else dispatchEvent(new Event('refit'))
   }
-  // The old skin leaves the way the finger went, and the new one comes in from the other side.
-  function change(step, dir) {
-    const track = $('track')
-    place(0, 40 * dir); track.style.opacity = 0
-    setTimeout(() => {
-      wear(skin + step)
-      remember('skin', skins[skin])
-      where('y')
-      track.classList.add('drag'); place(0, -40 * dir); track.style.opacity = 0
-      track.offsetHeight
-      track.classList.remove('drag'); place()
-    }, 220)
+  // The page stays where it is and its colors glide over to the new ones.
+  function change(step) {
+    place(); wear(skin + step, true); remember('skin', skins[skin]); where('y')
   }
   // Only the page you see is drawn. Its neighbours wake up when a swipe starts.
   let awake = 0, sleep
@@ -156,8 +162,10 @@
     if (app && app !== config.app) return location.reload()
     app = config.app
     // Known words are translated, names you have written yourself are shown as they are.
-    const { language, settings, fonts } = config, ctx = { t: word => language.words[word] || word, locale: language.locale, fit, soon }
+    const { language, settings, fonts } = config, ctx = { font: id => fonts.find(f => f.id === id)?.css, t: word => language.words[word] || word, locale: language.locale, fit, soon }
     const [text, numbers] = await Promise.all([settings.font, settings.numbers].map(id => font(fonts.find(f => f.id === id))))
+    await Promise.all(fonts.map(font))
+    if (trial) await font({ id: 'inter', faces: config.inter })
     const next = []
     for (const p of config.pages) {
       const widgets = p.widgets?.map(n => config.widgets.find(w => w.name === n)).filter(Boolean), key = JSON.stringify([p, widgets, language])
@@ -165,7 +173,7 @@
       next.push(had?.key === key ? had : await build(p, widgets, key, ctx))
     }
     const change = () => {
-      const root = document.documentElement, track = $('track'), here = built[page]?.file ?? saved('page')
+      const root = document.documentElement, track = $('track'), here = trial ? asked.get('page') : built[page]?.file ?? saved('page')
       const set = (name, value) => value ? root.style.setProperty(name, value) : root.style.removeProperty(name)
       for (const b of built) if (!next.includes(b)) { b.end.abort(); b.root.remove() }
       next.forEach((b, i) => { if (track.children[i] !== b.root) track.insertBefore(b.root, track.children[i] || null) })
@@ -173,13 +181,13 @@
       root.lang = language.locale; words = ctx.t; announcing = settings.announce !== 'off'; night = settings.night; dusk()
       set('--font', text); set('--numbers', numbers); set('--big', settings.weight)
       panelMode = MODES[settings.field] ?? 0
-      const worn = skins[skin] ?? saved('skin')
-      skins = config.skins.map(s => s.file); sheets = config.skins.map(s => s.css); wear(Math.max(0, skins.indexOf(worn)))
+      const worn = trial ? asked.get('skin') : skins[skin] ?? saved('skin'), was = skin
+      skins = config.skins.map(s => s.file); sheets = config.skins.map(s => s.css); wear(skins.includes(worn) ? skins.indexOf(worn) : Math.min(was, skins.length - 1)) // A skin that got a new name keeps its place.
       track.classList.add('drag') // Straight to the page, without sliding past the others.
       turn(Math.max(0, names.indexOf(here))); track.offsetHeight; track.classList.remove('drag')
     }
     // One picture fades into the next. Older phones change at once.
-    if (built.length && !base.startsWith('/builder') && document.startViewTransition && !document.hidden) await document.startViewTransition(change).updateCallbackDone
+    if (built.length && !trial && document.startViewTransition && !document.hidden) await document.startViewTransition(change).updateCallbackDone
     else change()
   }
   let night
@@ -212,12 +220,12 @@
   addEventListener('hashchange', () => {
     asked = new URLSearchParams(location.hash.slice(1))
     const s = skins.indexOf(asked.get('skin')), p = names.indexOf(asked.get('page'))
-    if (s >= 0 && s !== skin) wear(s)
+    if (s >= 0 && s !== skin) wear(s, true)
     if (p >= 0 && p !== page) turn(p)
   })
 
   // Everything that moves is drawn from here, so nothing runs for a page out of view.
-  let at = 0, energy = 0, level = 1, pull = 0, color, colorOf = '', wanted = [0, 0, 0], back = [0, 0, 0], drawn = 0
+  let lively = -9999, at = 0, energy = 0, level = 1, pull = 0, color, colorOf = '', wanted = [0, 0, 0], back = [0, 0, 0], drawn = 0
   const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
   const rgb = c => { pen.fillStyle = '#000'; pen.fillStyle = c.trim(); pen.fillRect(0, 0, 1, 1); return [...pen.getImageData(0, 0, 1, 1).data.slice(0, 3)].map(x => x / 255) }
   const still = matchMedia('(prefers-reduced-motion: reduce)')
@@ -235,7 +243,7 @@
       wanted = rgb(!document.body.classList.contains('night') && built[page]?.tint || style.getPropertyValue('--field') || style.getPropertyValue('--line'))
       color ||= wanted
     }
-    color = color.map((c, i) => c + (wanted[i] - c) * .06)
+    color = color.map((c, i) => c + (wanted[i] - c) * (now - lively < 1200 ? .16 : .06))
     energy += (Math.max(stats?.cpu || 0, stats?.gpu?.load || 0) / 100 - energy) * .03; pull += (at - pull) * .16
     level += ((built[page]?.level ?? 1) * (1 - .45 * Math.max(...color.map((c, i) => c * [.3, .59, .11][i]))) - level) * .08
     light.draw(still.matches ? 20000 : now, { energy, pull, level, mode, color, bg: back })
@@ -298,7 +306,7 @@
     const far = Math.abs(speed) > .3 ? Math.sign(speed) === Math.sign(last.d) : Math.abs(last.d) > size * (axis === 'x' ? .4 : .25)
     const step = e.type === 'pointerup' && far ? -Math.sign(last.d) : 0
     if (axis === 'x') { turn(names.length > 1 ? page + step : page); remember('page', names[page]); where('x') }
-    else if (step && skins.length) change(step, -step)
+    else if (step && skins.length) change(step)
     else place()
   }
   // A picture must not be picked up with the mouse, because then the swipe never ends.
