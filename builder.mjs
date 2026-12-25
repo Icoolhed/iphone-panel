@@ -95,6 +95,13 @@ export function builder(dir, projects, restart) {
     if (!PICTURE.test(name) || !(/^\xff\xd8\xff|^\x89PNG|^GIF8|^RIFF....WEBP|^\x1a\x45\xdf\xa3/s.test(start) || start.slice(4, 8) === 'ftyp')) throw new Error('This is not a picture or a film the phone can show')
     fs.mkdirSync(at('pictures'), { recursive: true }); fs.writeFileSync(at('pictures', name), bytes)
   }
+  // Claude's own usage card says how full the week is. The panel counts on from there.
+  actions.claude = (_, { percent, resets }) => {
+    const p = Number(percent), at = Date.now(); let end = Date.parse(resets)
+    if (!(p >= 0 && p <= 100) || !Number.isFinite(end)) throw new Error('Say both how much is used and when the week starts over')
+    while (end <= at) end += 6048e5
+    write('.', 'claude-limit.json', { percent: p, at: new Date(at).toISOString(), resets: new Date(end).toISOString() })
+  }
   actions.project = (name, show) => projects.set(name, show)
   const remove = {
     picture(name) { if (PICTURE.test(name)) fs.rmSync(at('pictures', name), { force: true }) },
@@ -149,7 +156,7 @@ export function builder(dir, projects, restart) {
   const all = () => ({
     undo: undone.length, presets: Object.values(json('presets.json')), originals: Object.keys(json('originals.json').pages || {}),
     old: code(dir) !== started, pictures: pictures(dir),
-    projects: projects.all(),
+    projects: projects.all(), claude: json('claude-limit.json'),
     settings: json('settings.json'), saved: saved(), fonts: fonts(dir),
     languages: list('languages', '.json').map(f => ({ ...json('languages', f), code: f.slice(0, -5) })),
     pages: arranged(dir, projects).map(file => file.project ? { file: file.file, title: file.title, project: file.project } : file.endsWith('.js') ? { file, title: file.replace(/^\d+-|\.js$/g, '') } : { ...json('pages', file), file }),

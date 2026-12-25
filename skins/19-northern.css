@@ -1,0 +1,19 @@
+:root {
+  --bg: #000;
+  --text: #e6fff6;
+  --dim: #6fa593;
+  --track: #0d2a22;
+  --press: #0d2a22;
+  --line: #1fd0a0;
+  --hot: #ff3b30;
+  --hot-text: #ff6961;
+  --plate: #04140fb0;
+  --back: aurora;
+  --face: rajdhani;
+  --digits: rajdhani;
+  --big: 500;
+  --tight: -.02em;
+  --round: 99px;
+  --corner: 14px;
+  --font: -apple-system, "Segoe UI", sans-serif;
+}

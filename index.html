@@ -37,13 +37,17 @@
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .28s; }
   #view { position: relative; height: 100%; transition: transform 2s, opacity .8s; }
   /* Dim red after dark, like the iPhone's own StandBy. */
-  .night #view { --text: #d8291c; --dim: #7d1a12; --track: #250704; --press: #330a06; --line: #5a120b; --hot: #ff5a45; --hot-text: #ff5a45; color: var(--text); }
+  .night #view { --text: #d8291c; --dim: #7d1a12; --track: #250704; --press: #330a06; --line: #5a120b; --hot: #ff5a45; --hot-text: #ff5a45; --figure: initial; --plate: initial; --edge: #250704; color: var(--text); }
+  .night #view.noedge { --edge: initial; }
+  /* A skin's own screen: lines like an old tube, or a grid of dots. */
+  [data-screen="lines"] .page:not([data-project])::after, [data-screen="dots"] .page:not([data-project])::after { content: ''; position: absolute; inset: -12px; z-index: 3; pointer-events: none; background: repeating-linear-gradient(#0000 0 2px, #0006 2px 4px); }
+  [data-screen="dots"] .page:not([data-project])::after { background: radial-gradient(circle at 50% 50%, #0000 45%, #0009 70%) 0 0 / 4px 4px; }
   .night .cell { --text: #d8291c !important; }
   .off #view { opacity: 0; pointer-events: none; }
   #track { height: 100%; display: flex; will-change: transform; transition: transform .5s cubic-bezier(.22, 1, .36, 1); }
   #track.drag { transition: none; }
   .page[data-project] { overflow: hidden; }
-  .page { position: relative; flex: 0 0 100%; height: 100%; text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 5px var(--bg); }
+  .page { position: relative; flex: 0 0 100%; height: 100%; text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 5px var(--bg); text-transform: var(--case, none); }
   /* While nobody is here the screen rests, black but for a dim clock that moves. */
   .rest #view, .rest #field, .rest #back { opacity: 0; }
   #rest { position: fixed; inset: 0; z-index: 5; display: none; } .rest #rest { display: block; } #rest time { position: absolute; font: 500 34px/1 var(--font); font-variant-numeric: tabular-nums; color: #4a4a4a; transition: opacity 1.5s; }
@@ -117,9 +121,17 @@
     if (!lost) dispatchEvent(new CustomEvent('turned', { detail: names[page] }))
   }
   let settled, lost
+  // What a skin chooses besides colors: fonts, a moving background and the screen itself. What it leaves out comes from the settings.
+  let faceOf = () => undefined, plain = {}, skinField = ''
+  function dress() {
+    const own = key => sheets[skin]?.match(new RegExp(`--${key}:\\s*([^;}]+)`))?.[1].trim(), root = document.documentElement.style
+    for (const [name, value] of [['--font', faceOf(own('face')) || plain.text], ['--numbers', faceOf(own('digits')) || plain.numbers]]) value ? root.setProperty(name, value) : root.removeProperty(name)
+    skinField = own('back') || ''; document.body.dataset.screen = own('screen') || ''; document.body.toggleAttribute('data-plate', !!(own('plate') || own('edge'))); $('view').classList.toggle('noedge', !own('edge')); warm()
+  }
   function wear(i, glide) {
     skin = (i + skins.length) % skins.length
     $('skin').textContent = trial ? sheets[skin].replaceAll('-apple-system', '"inter"') : sheets[skin]
+    dress()
     // What is drawn by hand reads the colors when they have arrived.
     clearTimeout(settled)
     if (glide) { lively = performance.now(); settled = setTimeout(() => dispatchEvent(new Event('refit')), 380) } else dispatchEvent(new Event('refit'))
@@ -172,7 +184,7 @@
       colors(c) {
         b.colors = c; b.sheet?.remove(); b.sheet = document.head.appendChild(document.createElement('style'))
         b.end.signal.addEventListener('abort', () => b.sheet.remove())
-        b.sheet.textContent = `body:not(.night) .page[data-project="${b.project}"] { ${Object.entries(c).map(([k, v]) => `--${k}: ${v};`).join(' ')} color: var(--text); }`
+        b.sheet.textContent = `body:not(.night) .page[data-project="${b.project}"] { ${Object.entries(c).map(([k, v]) => `--${k}: ${v};`).join(' ')} color: var(--text); ${c.figure ? '' : '--figure: initial;'} }`
       },
       // Each one is { name } of a widget that exists, or { show } for a figure, with at: [column, row, width, height] on 12 x 6 in the element.
       async widgets(to, list) {
@@ -239,7 +251,7 @@
       next.forEach((b, i) => { if (track.children[i] !== b.root) track.insertBefore(b.root, track.children[i] || null) })
       laps = 0; at = 0; built = next; warm(); names = built.map(b => b.file); $('dots').replaceChildren()
       root.lang = language.locale; words = ctx.t; announcing = settings.announce !== 'off'; night = settings.night; restAfter = settings.rest === 'off' ? 0 : Number(settings.rest) || 10; dusk()
-      set('--font', text); set('--numbers', numbers); set('--big', settings.weight)
+      faceOf = id => id && fonts.find(f => f.id === id)?.css; plain = { text, numbers }; set('--big', settings.weight)
       panelField = settings.field
       const worn = trial ? asked.get('skin') : skins[skin] ?? saved('skin'), was = skin
       skins = config.skins.map(s => s.file); sheets = config.skins.map(s => s.css); wear(skins.includes(worn) ? skins.indexOf(worn) : Math.min(was, skins.length - 1)) // A skin that got a new name keeps its place.
@@ -295,7 +307,7 @@
     requestAnimationFrame(frame)
     if (document.hidden || document.body.classList.contains('off') || resting) return
     for (const b of built) if (b.on) for (const l of b.loops) if (now - l.last >= l.gap - 5) { l.last = now; l.draw(now) }
-    let own = built[page]?.paint ? '' : built[page]?.field || panelField
+    let own = built[page]?.paint ? '' : built[page]?.field || (built[page]?.project ? '' : skinField) || panelField
     if (own === 'cover' && !stats?.media?.art) own = '' // Nothing plays, so there is no cover.
     const here = built[page], paint = here?.paint, bare = here?.project && !here.field && !paint, next = paint ? paint.shader : MODES[own || 'waves'] ?? -1
     // One background fades out before another fades in.
@@ -320,7 +332,7 @@
   // The backgrounds the pages use are made one at a time, while nothing moves.
   function warm() {
     for (const b of built) if (b.paint) made.set(b.paint.shader, b.paint)
-    const wanted = [...new Set([...built.map(b => b.paint?.shader ?? MODES[b.field]), MODES[panelField || 'waves']].filter(m => typeof m === 'string' || m >= 0))].filter(m => !warm.done.has(m))
+    const wanted = [...new Set([...built.map(b => b.paint?.shader ?? MODES[b.field]), MODES[skinField || panelField || 'waves']].filter(m => typeof m === 'string' || m >= 0))].filter(m => !warm.done.has(m))
     if (!light || !wanted.length) return
     if (!drag && !awake) { warm.done.add(wanted[0]); light.prepare(wanted[0], made.get(wanted[0])) }
     setTimeout(warm, 250)

@@ -9,6 +9,7 @@ import { projects as makeProjects } from './projects.mjs'
 import github from './github.mjs'
 import weather from './weather.mjs'
 import playstation from './psn.mjs'
+import claude from './claude.mjs'
 import * as sonar from './sonar.mjs'
 import { execFile, spawn, spawnSync } from 'node:child_process'
 import net from 'node:net'
@@ -130,6 +131,9 @@ setInterval(async () => {
   try { state.psn = await psn() } catch (e) { psnNext = Date.now() + 60000; console.error('playstation:', e.message) }
 }, 2000)
 
+// Claude's week is reckoned while a page shows it.
+claude(dir, () => Date.now() - lastSeen < 10000 && shown().some(w => /^claude/.test(w.show)), x => { state.claude = x })
+
 // Hands over to a fresh copy of itself, but only if the new code can be read.
 // Disks and the weather are only read for the widgets that show them.
 const used = show => list('widgets', '.json').map(f => json('widgets/' + f, {})).filter(w => w.show === show && w.with).map(w => String(w.with))
@@ -224,7 +228,7 @@ async function space(name) {
 const LIB = ['buttons.js', 'announce.js', 'field.js']
 function config(preview) {
   const settings = { language: 'en', font: '', numbers: '', weight: '', night: '', announce: '', field: '', rest: '', ...json('settings.json', {}) }
-  const inUse = new Set([...list('pages', '.json').flatMap(f => Object.values(json('pages/' + f, {}).layout || {}).map(w => w.font)), ...projects.pages(true).flatMap(p => p.fonts)])
+  const inUse = new Set([...list('pages', '.json').flatMap(f => Object.values(json('pages/' + f, {}).layout || {}).map(w => w.font)), ...projects.pages(true).flatMap(p => p.fonts), ...list('skins', '.css').flatMap(f => [...read('skins', f).matchAll(/--(?:face|digits):\s*([^;}]+)/g)].map(m => m[1].trim()))])
   const known = list('languages', '.json').includes(settings.language + '.json')
   return {
     // A change to the panel itself is the only thing that loads it again.

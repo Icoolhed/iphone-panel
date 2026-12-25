@@ -110,6 +110,15 @@
     "Level": "Level",
     "Platinum": "Platinum",
     "Hours": "Hours",
-    "Progress": "Progress"
+    "Progress": "Progress",
+    "h": "h",
+    "%/day": "%/day",
+    "lasts at": "lasts at",
+    "Out": "Out",
+    "Lasts to": "Lasts to",
+    "Week": "Week",
+    "Runs out": "Runs out",
+    "Pace": "Pace",
+    "Tokens today": "Tokens today"
   }
 }

@@ -110,6 +110,15 @@
     "Level": "Nivå",
     "Platinum": "Platina",
     "Hours": "Timmar",
-    "Progress": "Klart"
+    "Progress": "Klart",
+    "h": "tim",
+    "%/day": "%/dag",
+    "lasts at": "räcker vid",
+    "Out": "Slut",
+    "Lasts to": "Räcker till",
+    "Week": "Vecka",
+    "Runs out": "Tar slut",
+    "Pace": "Takt",
+    "Tokens today": "Tokens idag"
   }
 }

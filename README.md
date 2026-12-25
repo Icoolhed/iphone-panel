@@ -37,7 +37,7 @@ Swipe sideways to change page, and up or down in the middle of the screen to cha
 
 - `pages/`: shown in the order you have pulled them to in the builder. A `.json` file is a page of widgets. Without `layout` it arranges up to 8 widgets by itself. With it, each widget has `at` (column, row, width and height on 12 columns and 6 rows) and may have `look`, `color`, `align`, `font`, `digits` (other number signs, such as `han`), `sep` (between the numbers of a clock) and `move` (the animation). A `.js` file is a page written in code.
 - `widgets/`: one JSON file each, with `label`, `icon` (an SVG path on a `box` x `box` grid) and one of `open`, `key`, `do`, `minutes` or `show`.
-- `skins/`: CSS with the colors.
+- `skins/`: CSS with the colors, and if you like fonts, a moving background, bars, frames behind the widgets and a screen of lines or dots. All of it can be set in the builder, and "Surprise me" makes a new one.
 - `languages/`: the words and the date format, one file per language. The builder can edit, copy and delete them.
 - `fonts/`: put `.ttf`, `.otf` or `.woff2` files here, or add them in the builder. `library/` holds 128 free fonts with their licences, and `built-in.json` lists the ones the iPhone already has.
 - `sonar.mjs`: reads and changes the channels in SteelSeries Sonar, for the mixer and the volume widgets that follow a channel.
@@ -46,6 +46,8 @@ Swipe sideways to change page, and up or down in the middle of the screen to cha
 - `icons.json`: the icons the builder offers first, from [Phosphor](https://phosphoricons.com) (MIT) and [Simple Icons](https://simpleicons.org) (CC0; the logos belong to their owners).
 
 The GitHub widgets need the [GitHub CLI](https://cli.github.com), signed in on the PC (`gh auth login`). They show the account it uses, private contributions included, and update every five minutes.
+
+The Claude widgets show how much of the week's limit is used and when it runs out at the pace of the last day. Claude Code tells other programs neither, so this is an estimate: type in the percentage from Claude's usage card once in the builder (pick one of the widgets), and the panel counts on from there with the token counts in Claude Code's logs on this PC. It takes only counts, times and model names from them. Use on claude.ai or other devices is not seen until you type in a new percentage.
 
 The moving dots behind the pages are drawn by `lib/field.js`. They follow the computer's load and take their color from the skin's `--line`, or from the cover on a page with only a song. Each page can have a background of its own: dots (waves, contour lines, stars, snow, fire, a planet), smooth ones (northern lights, smoke, silk, melting drops, rain on a window, a black hole), what the computer plays, the cover of the song, the earth or the sun right now, or your own picture or film. Your own are kept in `pictures/`, which is not in the repository.
 

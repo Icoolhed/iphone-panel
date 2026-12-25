@@ -16,3 +16,8 @@ projects/skybreak/clips/
 
 # Your own pictures and films
 pictures/
+
+# How much of Claude's week is used, and what was counted in its logs
+claude-limit.json
+claude-cache.json
+claude-cache.json.new

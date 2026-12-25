@@ -1,0 +1,17 @@
+:root {
+  --bg: #000;
+  --text: #f4f4f0;
+  --dim: #8b8d81;
+  --track: #22241a;
+  --press: #22241a;
+  --line: #7fa300;
+  --hot: #ff3b30;
+  --hot-text: #ff6961;
+  --figure: #c8ff00;
+  --back: off;
+  --face: space-grotesk;
+  --digits: space-grotesk;
+  --big: 700;
+  --tight: -.06em;
+  --font: -apple-system, "Segoe UI", sans-serif;
+}

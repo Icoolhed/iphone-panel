@@ -1,0 +1,18 @@
+:root {
+  --bg: #020a1c;
+  --text: #dbe8ff;
+  --dim: #7896d0;
+  --track: #10264f;
+  --press: #10264f;
+  --line: #2f62c4;
+  --hot: #ff3b30;
+  --hot-text: #ff6961;
+  --edge: #1c3a78;
+  --back: lines;
+  --face: ibm-plex-mono;
+  --digits: ibm-plex-mono;
+  --big: 300;
+  --tight: -.06em;
+  --corner: 0px;
+  --font: -apple-system, "Segoe UI", sans-serif;
+}
