@@ -7,7 +7,15 @@ const LOCAL = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
 // The Host check stops other sites from reaching the builder through a name that points here.
 export const local = req => LOCAL.has(req.socket.remoteAddress) && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '')
 
-export function builder(dir) {
+// The iPhone's own fonts, and any font file put in fonts/.
+export function fonts(dir) {
+  const files = fs.readdirSync(path.join(dir, 'fonts')).filter(f => FONT.test(f)).sort()
+  return [...JSON.parse(fs.readFileSync(path.join(dir, 'fonts', 'built-in.json'), 'utf8')),
+    ...files.map(f => ({ id: f, name: f.replace(/\.\w+$/, ''), css: `"${f}", sans-serif`, file: true }))]
+}
+const FONT = /^[a-z0-9][a-z0-9-]*\.(woff2?|ttf|otf)$/i
+
+export function builder(dir, projects) {
   const at = (...p) => path.join(dir, ...p)
   const read = (...p) => fs.readFileSync(at(...p), 'utf8').replace(/^\uFEFF/, '')
   const list = (folder, ...ext) => fs.readdirSync(at(folder)).filter(f => ext.includes(path.extname(f))).sort()
@@ -18,14 +26,26 @@ export function builder(dir) {
 
   const actions = {
     widget(name, w) {
-      const keep = ['label', 'color', 'box', 'icon', 'do', 'key', 'open', 'minutes', 'show']
+      const keep = ['label', 'box', 'icon', 'do', 'key', 'open', 'minutes', 'show']
       write('widgets', safe(name) + '.json', Object.fromEntries(keep.filter(k => w[k] !== undefined).map(k => [k, w[k]])))
     },
     page(name, p) { write('pages', safe(name) + '.json', { title: String(p.title), widgets: p.widgets.map(safe) }) },
     skin(name, css) { fs.writeFileSync(at('skins', safe(name) + '.css'), String(css)) },
-    settings(_, s) { fs.writeFileSync(at('settings.json'), JSON.stringify({ language: String(s.language), font: String(s.font) }, null, 2) + '\n') },
+    settings(_, s) { write('.', 'settings.json', Object.fromEntries(['language', 'font', 'numbers', 'weight', 'night', 'announce'].map(k => [k, String(s[k] ?? '')]))) },
+    language(name, l) {
+      Intl.getCanonicalLocales(l.locale) // Throws on a code that does not exist, which would stop the clock.
+      write('languages', safe(name) + '.json', { name: String(l.name), locale: l.locale, words: l.words })
+    },
+    font(name, data) {
+      const bytes = Buffer.from(data, 'base64')
+      if (!FONT.test(name) || !['wOFF', 'wOF2', 'OTTO', 'true', '\0\x01\0\0'].includes(bytes.toString('latin1', 0, 4))) throw new Error('This is not a font file')
+      fs.writeFileSync(at('fonts', name), bytes)
+    },
   }
+  actions.project = (name, show) => projects.set(name, show)
   const remove = {
+    language(name) { if (name !== 'en') fs.rmSync(at('languages', safe(name) + '.json')) },
+    font(name) { if (FONT.test(name)) fs.rmSync(at('fonts', name)) },
     widget(name) {
       fs.rmSync(at('widgets', safe(name) + '.json'))
       for (const file of list('pages', '.json')) {
@@ -45,7 +65,9 @@ export function builder(dir) {
   }
 
   const all = () => ({
-    settings: json('settings.json'),
+    projects: projects.all(),
+    settings: json('settings.json'), fonts: fonts(dir),
+    languages: list('languages', '.json').map(f => ({ ...json('languages', f), code: f.slice(0, -5) })),
     pages: pages().map(file => file.endsWith('.js') ? { file, title: file.replace(/^\d+-|\.js$/g, '') } : { ...json('pages', file), file }),
     widgets: list('widgets', '.json').map(f => ({ ...json('widgets', f), name: f.slice(0, -5) })),
     skins: list('skins', '.css').map(f => ({ name: f.slice(0, -4), css: read('skins', f) })),
@@ -59,7 +81,8 @@ export function builder(dir) {
     // Browsers always say where a POST comes from. Only the builder's own page may change files.
     if (req.method !== 'POST' || what !== 'api' || req.headers.origin !== 'http://' + req.headers.host) return send(404, 'text/plain', 'Not found')
     let body = ''
-    req.on('data', d => { body += d; if (body.length > 1e6) req.destroy() })
+    req.setEncoding('utf8')
+    req.on('data', d => { body += d; if (body.length > 2e7) req.destroy() })
     req.on('end', () => {
       try {
         const { op, kind, name, data } = JSON.parse(body)

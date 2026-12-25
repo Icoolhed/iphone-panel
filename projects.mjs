@@ -1,0 +1,110 @@
+// Pages made for one project each. projects/<name>/ has meta.json, page.js and data.json or data.mjs.
+// The session that works on it is followed too: is it working, and the steps of its plan. Nothing else is read from its log.
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+const claude = path.join(os.homedir(), '.claude')
+const PICTURE = /\.(jpe?g|png|webp|gif)$/i, DAY = 864e5
+const json = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) } catch { return null } }
+const files = (folder, ext) => { try { return fs.readdirSync(folder).filter(f => f.endsWith(ext)) } catch { return [] } }
+const alive = pid => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } }
+const text = (x, max = 160) => String(x ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
+
+const TAIL = 2e7, logs = new Map()
+// Follows a log from near its end, so that a log of many hundred megabytes costs nothing.
+function plan(id) {
+  let log = logs.get(id)
+  if (!log) {
+    const root = path.join(claude, 'projects')
+    const folder = fs.readdirSync(root).find(d => fs.existsSync(path.join(root, d, id + '.jsonl')))
+    if (!folder) return {}
+    log = { file: path.join(root, folder, id + '.jsonl'), helpers: path.join(root, folder, id, 'subagents'), steps: [] }
+    log.at = Math.max(0, fs.statSync(log.file).size - TAIL)
+    logs.set(id, log)
+  }
+  const size = fs.statSync(log.file).size
+  if (size > log.at) {
+    const fd = fs.openSync(log.file, 'r'), bytes = Buffer.alloc(Math.min(size - log.at, TAIL))
+    try { fs.readSync(fd, bytes, 0, bytes.length, log.at) } finally { fs.closeSync(fd) }
+    const end = bytes.lastIndexOf(10) + 1
+    log.at += end || (bytes.length === TAIL ? TAIL : 0)
+    for (const line of bytes.toString('utf8', 0, end).split('\n')) {
+      if (!line.includes('update_plan"') && !line.includes('"TodoWrite"')) continue
+      try {
+        for (const c of JSON.parse(line).message.content) {
+          const items = c.type === 'tool_use' && /update_plan$|^TodoWrite$/.test(c.name) && (c.input.items || c.input.todos)
+          if (items) log.steps = items.map(i => ({ text: text(i.content), state: { completed: 'done', in_progress: 'now' }[i.status] || 'left' }))
+        }
+      } catch {}
+    }
+  }
+  const helpers = files(log.helpers, '.meta.json').filter(f => {
+    try { return Date.now() - fs.statSync(path.join(log.helpers, f.replace('.meta.json', '.jsonl'))).mtimeMs < 300000 && !json(path.join(log.helpers, f))?.finished } catch { return false }
+  }).length
+  return { steps: log.steps, helpers }
+}
+
+export function projects(dir) {
+  const at = (...p) => path.join(dir, 'projects', ...p)
+  const known = new Map()
+  let pictures = {}, first = true, event = null, sources = {}
+
+  const announce = (kind, name, title, minutes) => { event = { n: Date.now(), kind, page: 'project:' + name, title, minutes } }
+  const changed = name => Math.max(...['page.js', 'data.json', 'meta.json'].map(f => { try { return fs.statSync(at(name, f)).mtimeMs } catch { return 0 } }))
+  const metas = () => files(at(), '').filter(n => fs.existsSync(at(n, 'page.js'))).map(name => ({ show: 'auto', ...json(at(name, 'meta.json')), name }))
+  const sessions = () => files(path.join(claude, 'sessions'), '.json').map(f => json(path.join(claude, 'sessions', f))).filter(s => s?.sessionId && alive(s.pid))
+  const own = (m, all) => all.filter(s => s.sessionId === m.session || (m.match && new RegExp(m.match, 'i').test(s.name || ''))).sort((a, b) => b.updatedAt - a.updatedAt)[0]
+
+  // data.mjs is for a project that already keeps its figures somewhere. The others write data.json.
+  async function data(name) {
+    const code = at(name, 'data.mjs')
+    if (!fs.existsSync(code)) return json(at(name, 'data.json')) || {}
+    const time = fs.statSync(code).mtimeMs
+    if (sources[name]?.time !== time) sources[name] = { time, read: (await import(`${pathToFileURL(code)}?${time}`)).default }
+    return await sources[name].read()
+  }
+
+  return {
+    all: () => metas().map(m => ({ name: m.name, title: text(m.title || m.name, 60), show: m.show })),
+    // A page stays for three days after its last change, unless it is set to always or never show.
+    pages() {
+      const all = sessions()
+      return metas().filter(m => m.show === 'always' || (m.show !== 'never' && (Date.now() - changed(m.name) < 3 * DAY || own(m, all)?.status === 'busy')))
+        .map(m => ({ file: 'project:' + m.name, title: text(m.title || m.name, 60), project: m.name, code: fs.readFileSync(at(m.name, 'page.js'), 'utf8') }))
+    },
+    async read() {
+      const now = Date.now(), all = sessions(), out = {}, found = {}
+      for (const { project: name, title } of this.pages()) {
+        const m = metas().find(m => m.name === name), s = own(m, all)
+        let p = {}, log = {}
+        try { p = { ...await data(name) } } catch (e) { p.error = text(e.message) }
+        if (s) try { log = plan(s.sessionId) } catch {}
+        const works = s?.status === 'busy' || log.helpers > 0
+        const was = known.get(name) || { works, since: s?.statusUpdatedAt || now }
+        // It can rest for a moment between two pieces of work, so a stop counts after twenty seconds.
+        if (works) was.rest = 0; else if (was.works) was.rest ||= now
+        const stopped = was.works && !works && now - was.rest >= 20000
+        if (!known.has(name) && !first) announce('new', name, title)
+        if (stopped && was.rest - was.since > 180000) announce('done', name, title, Math.round((was.rest - was.since) / 60000))
+        if (stopped || (works && !was.works)) { was.since = stopped ? was.rest : now; was.works = works }
+        known.set(name, was)
+        const list = Object.entries(p.pictures || {}).filter(([, x]) => PICTURE.test(x.file)).map(([id, x]) => [id, x, path.resolve(at(name), x.file)]).filter(x => fs.existsSync(x[2]))
+        p.pictures = list.map(([id, x, file]) => {
+          const key = `${name}-${id}-${Math.round(fs.statSync(file).mtimeMs)}`
+          found[key] = file
+          return { id: key, text: text(x.text) }
+        })
+        out[name] = { ...p, title, working: was.works, since: was.since, helpers: log.helpers || 0, steps: p.steps || log.steps || [] }
+      }
+      first = false; pictures = found
+      return { projects: out, event: event && { ...event, age: now - event.n } }
+    },
+    picture: id => Object.hasOwn(pictures, id) ? pictures[id] : null,
+    set(name, show) {
+      if (!metas().some(m => m.name === name) || !['auto', 'always', 'never'].includes(show)) throw new Error('bad project')
+      fs.writeFileSync(at(name, 'meta.json'), JSON.stringify({ ...json(at(name, 'meta.json')), show }, null, 2) + '\n')
+    },
+  }
+}

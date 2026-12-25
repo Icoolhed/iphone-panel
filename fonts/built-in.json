@@ -1,0 +1,162 @@
+[
+  {
+    "id": "system",
+    "name": "System",
+    "css": "-apple-system, \"Segoe UI\", sans-serif"
+  },
+  {
+    "id": "rounded",
+    "name": "System rounded",
+    "css": "ui-rounded, \"SF Pro Rounded\", sans-serif"
+  },
+  {
+    "id": "serif",
+    "name": "System serif",
+    "css": "ui-serif, Georgia, serif"
+  },
+  {
+    "id": "mono",
+    "name": "System monospace",
+    "css": "ui-monospace, Menlo, Consolas, monospace"
+  },
+  {
+    "id": "Arial Rounded MT Bold",
+    "name": "Arial Rounded MT Bold",
+    "css": "\"Arial Rounded MT Bold\", sans-serif"
+  },
+  {
+    "id": "Avenir Next",
+    "name": "Avenir Next",
+    "css": "\"Avenir Next\", sans-serif"
+  },
+  {
+    "id": "Avenir Next Condensed",
+    "name": "Avenir Next Condensed",
+    "css": "\"Avenir Next Condensed\", sans-serif"
+  },
+  {
+    "id": "DIN Alternate",
+    "name": "DIN Alternate",
+    "css": "\"DIN Alternate\", sans-serif"
+  },
+  {
+    "id": "DIN Condensed",
+    "name": "DIN Condensed",
+    "css": "\"DIN Condensed\", sans-serif"
+  },
+  {
+    "id": "Futura",
+    "name": "Futura",
+    "css": "\"Futura\", sans-serif"
+  },
+  {
+    "id": "Gill Sans",
+    "name": "Gill Sans",
+    "css": "\"Gill Sans\", sans-serif"
+  },
+  {
+    "id": "Helvetica Neue",
+    "name": "Helvetica Neue",
+    "css": "\"Helvetica Neue\", sans-serif"
+  },
+  {
+    "id": "Optima",
+    "name": "Optima",
+    "css": "\"Optima\", sans-serif"
+  },
+  {
+    "id": "Trebuchet MS",
+    "name": "Trebuchet MS",
+    "css": "\"Trebuchet MS\", sans-serif"
+  },
+  {
+    "id": "Verdana",
+    "name": "Verdana",
+    "css": "\"Verdana\", sans-serif"
+  },
+  {
+    "id": "American Typewriter",
+    "name": "American Typewriter",
+    "css": "\"American Typewriter\", serif"
+  },
+  {
+    "id": "Baskerville",
+    "name": "Baskerville",
+    "css": "\"Baskerville\", serif"
+  },
+  {
+    "id": "Bodoni 72",
+    "name": "Bodoni 72",
+    "css": "\"Bodoni 72\", serif"
+  },
+  {
+    "id": "Cochin",
+    "name": "Cochin",
+    "css": "\"Cochin\", serif"
+  },
+  {
+    "id": "Copperplate",
+    "name": "Copperplate",
+    "css": "\"Copperplate\", serif"
+  },
+  {
+    "id": "Didot",
+    "name": "Didot",
+    "css": "\"Didot\", serif"
+  },
+  {
+    "id": "Georgia",
+    "name": "Georgia",
+    "css": "\"Georgia\", serif"
+  },
+  {
+    "id": "Hoefler Text",
+    "name": "Hoefler Text",
+    "css": "\"Hoefler Text\", serif"
+  },
+  {
+    "id": "Palatino",
+    "name": "Palatino",
+    "css": "\"Palatino\", serif"
+  },
+  {
+    "id": "Rockwell",
+    "name": "Rockwell",
+    "css": "\"Rockwell\", serif"
+  },
+  {
+    "id": "Courier New",
+    "name": "Courier New",
+    "css": "\"Courier New\", monospace"
+  },
+  {
+    "id": "Menlo",
+    "name": "Menlo",
+    "css": "\"Menlo\", monospace"
+  },
+  {
+    "id": "Bradley Hand",
+    "name": "Bradley Hand",
+    "css": "\"Bradley Hand\", cursive"
+  },
+  {
+    "id": "Chalkboard SE",
+    "name": "Chalkboard SE",
+    "css": "\"Chalkboard SE\", cursive"
+  },
+  {
+    "id": "Marker Felt",
+    "name": "Marker Felt",
+    "css": "\"Marker Felt\", cursive"
+  },
+  {
+    "id": "Noteworthy",
+    "name": "Noteworthy",
+    "css": "\"Noteworthy\", cursive"
+  },
+  {
+    "id": "Snell Roundhand",
+    "name": "Snell Roundhand",
+    "css": "\"Snell Roundhand\", cursive"
+  }
+]

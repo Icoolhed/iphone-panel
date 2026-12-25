@@ -4,7 +4,8 @@ import os from 'node:os'
 import fs from 'node:fs'
 import path from 'node:path'
 import { randomBytes, createHash } from 'node:crypto'
-import { local, builder as makeBuilder } from './builder.mjs'
+import { local, fonts, builder as makeBuilder } from './builder.mjs'
+import { projects as makeProjects } from './projects.mjs'
 import { execFile, spawn } from 'node:child_process'
 import readline from 'node:readline'
 import { fileURLToPath } from 'node:url'
@@ -18,8 +19,9 @@ if (!fs.existsSync(keyFile)) fs.writeFileSync(keyFile, randomBytes(5).toString('
 const KEY = fs.readFileSync(keyFile, 'utf8').trim()
 
 const state = { cpu: 0, ram: 0, ramUsed: 0, ramTotal: 0, gpu: null, media: { title: '', artist: '', playing: false } }
-let lastSeen = 0
+let lastSeen = 0, art = Buffer.alloc(0)
 let before = os.cpus()
+const projects = makeProjects(dir)
 
 function readCpu() {
   const now = os.cpus()
@@ -59,7 +61,12 @@ function startHelper() {
     try {
       const m = JSON.parse(line)
       if (m.error) console.error('media:', m.error)
-      else if (!m.command) state.media = m
+      else if (!m.command) {
+        // The cover is only sent when it may have changed. The panel fetches it by its id.
+        const { art: cover, ...media } = m
+        if (cover !== undefined || !m.title) art = Buffer.from(cover || '', 'base64')
+        state.media = { ...media, art: art.length ? createHash('sha1').update(art).digest('hex') : '' }
+      }
     } catch {}
   })
   helper.on('exit', () => setTimeout(startHelper, 5000))
@@ -71,8 +78,15 @@ setInterval(() => {
   if (Date.now() - lastSeen > 10000) return
   readCpu(); readGpu(); helper.stdin.write('now\n')
 }, 1500)
+let reading = false
+setInterval(async () => {
+  if (reading || Date.now() - lastSeen > 10000) return
+  reading = true
+  try { Object.assign(state, await projects.read()) } catch (e) { console.error('projects:', e.message) }
+  reading = false
+}, 3000)
 
-const builder = makeBuilder(path.dirname(fileURLToPath(import.meta.url)))
+const builder = makeBuilder(dir, projects)
 
 // Everything the panel shows is read from these files on every request, so changes show up by themselves.
 const at = (...p) => path.join(dir, ...p)
@@ -80,9 +94,13 @@ const read = (...p) => fs.readFileSync(at(...p), 'utf8').replace(/^\uFEFF/, '')
 const list = (folder, ...ext) => fs.readdirSync(at(folder)).filter(f => ext.includes(path.extname(f))).sort()
 function json(file, broken) { try { return JSON.parse(read(file)) } catch { return broken } }
 function config() {
+  const settings = { language: 'en', font: '', numbers: '', weight: '', night: '', announce: '', ...json('settings.json', {}) }
+  const known = list('languages', '.json').includes(settings.language + '.json')
   return {
-    settings: json('settings.json', { language: 'en', font: '' }),
-    pages: list('pages', '.js', '.json').map(file => file.endsWith('.js') ? { file, title: file.replace(/^\d+-|\.js$/g, '') }
+    settings, fonts: fonts(dir),
+    language: { locale: 'en-GB', words: {}, ...json(`languages/${known ? settings.language : 'en'}.json`, {}) },
+    // The clock comes first, then the projects, then the rest.
+    pages: list('pages', '.js', '.json').toSpliced(1, 0, ...projects.pages()).map(file => file.project ? file : file.endsWith('.js') ? { file, title: file.replace(/^\d+-|\.js$/g, '') }
       : { title: 'Broken: ' + file, widgets: [], ...json('pages/' + file, {}), file }),
     skins: list('skins', '.css').map(file => ({ file, css: read('skins', file) })),
     widgets: list('widgets', '.json').map(f => ({ label: 'Error in ' + f, ...json('widgets/' + f), name: f.slice(0, -5) })),
@@ -106,10 +124,17 @@ function panel(req, res, preview, what, arg) {
   if (req.method === 'GET') {
     if (!what) return send(res, 200, 'text/html', read('index.html'))
     if (what === 'stats') { lastSeen = Date.now(); return send(res, 200, 'application/json', JSON.stringify({ ...state, version: version() })) }
+    if (what === 'art') return send(res, 200, 'image/jpeg', art)
+    const code = what === 'project' && projects.pages().find(p => p.project === arg)
+    if (code) return send(res, 200, 'text/javascript', code.code)
+    const picture = what === 'picture' && projects.picture(decodeURIComponent(arg || ''))
+    if (picture) return send(res, 200, 'image/' + path.extname(picture).slice(1).toLowerCase().replace('jpg', 'jpeg'), fs.readFileSync(picture))
     if (what === 'config') return send(res, 200, 'application/json', JSON.stringify(config()))
-    if (what === 'lib' && arg === 'buttons.js') return send(res, 200, 'text/javascript', read('lib', arg))
+    if (what === 'lib' && ['buttons.js', 'announce.js'].includes(arg)) return send(res, 200, 'text/javascript', read('lib', arg))
     const file = what === 'pages' && list('pages', '.js').find(f => encodeURIComponent(f) === arg)
     if (file) return send(res, 200, 'text/javascript', read('pages', file))
+    const font = what === 'fonts' && fonts(dir).find(f => f.file && f.id === arg)
+    if (font) return send(res, 200, 'application/octet-stream', fs.readFileSync(at('fonts', font.id)))
   }
   if (req.method === 'POST' && preview) return send(res, 204, 'text/plain')
   if (req.method === 'POST' && what === 'do' && commands.has(arg)) { helper.stdin.write(arg + '\nnow\n'); return send(res, 204, 'text/plain') }

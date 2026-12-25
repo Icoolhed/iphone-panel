@@ -3,7 +3,7 @@ const css = `
   .clockpage { height: 100%; display: grid; grid-template: 1fr auto / 1.05fr 1fr; gap: 0 36px; 
     padding: 22px max(28px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left)); }
   .clockpage .clock { align-self: center; }
-  .clockpage time { display: block; font-size: min(31vh, 15.5vw); line-height: .95; font-weight: 600; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+  .clockpage time { display: block; font-size: min(31vh, 15.5vw); line-height: .95; font-weight: var(--big, 600); font-family: var(--numbers, var(--font)); letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
   .clockpage #date { margin-top: 10px; color: var(--dim); font-size: 19px; }
   .clockpage .stats { align-self: center; display: grid; gap: 20px; }
   .clockpage .row { display: grid; grid-template-columns: 1fr auto; align-items: baseline; row-gap: 8px; }
@@ -42,12 +42,12 @@ const html = `
 
 export default (root, page, ctx) => {
   root.innerHTML = '<style>' + css + '</style>' + html
-  for (const [id, word] of [['gpu', 'graphics'], ['cpu', 'processor'], ['ram', 'memory']]) root.querySelector(`#${id} span`).textContent = ctx.t[word]
+  for (const [id, word] of [['gpu', 'Graphics'], ['cpu', 'Processor'], ['ram', 'Memory']]) root.querySelector(`#${id} span`).textContent = ctx.t(word)
   const $ = id => root.querySelector('#' + id)
   const cap = s => s[0].toUpperCase() + s.slice(1)
   function tick() {
     const d = new Date()
-    $('time').textContent = d.toLocaleTimeString(ctx.locale, { hour: '2-digit', minute: '2-digit' })
+    $('time').textContent = d.toLocaleTimeString(ctx.locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
     $('date').textContent = cap(d.toLocaleDateString(ctx.locale, { weekday: 'long', day: 'numeric', month: 'long' }))
   }
   function row(id, text, share, hot) {
@@ -59,8 +59,8 @@ export default (root, page, ctx) => {
     const m = s.media
       if (s.gpu) row('gpu', `${s.gpu.load} %  ${s.gpu.temp}°`, s.gpu.load, s.gpu.temp >= 83); else row('gpu', '–', 0, false)
       row('cpu', s.cpu + ' %', s.cpu, s.cpu >= 90)
-      row('ram', `${s.ramUsed.toFixed(0)} ${ctx.t.of} ${s.ramTotal.toFixed(0)} GB`, s.ram, s.ram >= 90)
-      $('title').textContent = m.title || ctx.t.nothing; $('artist').textContent = m.artist || ''
+      row('ram', `${s.ramUsed.toFixed(0)} ${ctx.t('of')} ${s.ramTotal.toFixed(0)} GB`, s.ram, s.ram >= 90)
+      $('title').textContent = m.title || ctx.t('Nothing playing'); $('artist').textContent = m.artist || ''
       $('play').setAttribute('d', m.playing ? 'M6 4h4.500v16H6zM13.500 4H18v16h-4.500z' : 'M7 4v16l13-8z')
   }
 }

@@ -8,3 +8,7 @@ node_modules/
 
 # The key that opens the panel, made on first start
 key.txt
+
+# Pages made for other projects
+projects/*
+!projects/skybreak/

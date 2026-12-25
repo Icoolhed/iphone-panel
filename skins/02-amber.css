@@ -1,9 +1,8 @@
 :root {
   --bg: #000; --text: #ffb648; --dim: #9c6b24; --track: #231704; --press: #2e1f07; --tile: #140d02;
   --line: #5c3d0c; --hot: #ff4530; --hot-text: #ff6a55;
+  --big: 300;
   --font: ui-monospace, Menlo, Consolas, monospace;
 }
-.clockpage time { font-weight: 300; }
-.clockpage .bar, .clockpage .bar i { border-radius: 4px; }
-.clockpage .bar { height: 8px; }
-.buttons .app { background: var(--press); color: var(--text); }
+.page .bar, .page .bar i { border-radius: 4px; }
+.page .bar { height: 8px; }

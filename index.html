@@ -12,6 +12,9 @@
   html, body { height: 100%; background: var(--bg, #000); color: var(--text); overflow: hidden; touch-action: none;
     font: 17px/1.25 var(--font); user-select: none; -webkit-user-select: none; }
   #view { height: 100%; transition: transform 2s, opacity .8s; }
+  /* Dim red after dark, like the iPhone's own StandBy. */
+  .night #view { --text: #d8291c; --dim: #7d1a12; --track: #250704; --press: #330a06; --line: #5a120b; --hot: #ff5a45; --hot-text: #ff5a45; color: var(--text); }
+  .night img, .night canvas { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(6) brightness(.6); }
   .off #view { opacity: 0; pointer-events: none; }
   #track { height: 100%; display: flex; will-change: transform; transition: transform .5s cubic-bezier(.22, 1, .36, 1), opacity .25s; }
   #track.drag { transition: none; }
@@ -37,12 +40,21 @@
   // The builder's preview asks for a page and a skin in the address, and saves nothing.
   const asked = new URLSearchParams(location.hash.slice(1)), saved = key => asked.get(key) ?? localStorage[key]
   const remember = (key, value) => { if (!asked.has(key)) localStorage[key] = value }
-  const words = {
-    en: { locale: 'en-GB', graphics: 'Graphics', processor: 'Processor', memory: 'Memory', of: 'of', nothing: 'Nothing playing' },
-    sv: { locale: 'sv-SE', graphics: 'Grafikkort', processor: 'Processor', memory: 'Minne', of: 'av', nothing: 'Inget spelas' },
+  let told = Number(localStorage.told) || 0, showing, announcing = true, words = w => w
+  // A new project, or one that gets done, takes over the screen for a few seconds.
+  async function news(event) {
+    if (!event || event.n === told || showing || drag) return
+    told = event.n; localStorage.told = told
+    if (event.age > 60000 || !announcing) return
+    showing = true
+    try {
+      const label = event.kind === 'new' ? words('New project') : `${words('Done')} · ${event.minutes} min`
+      const shown = (await import(base + '/lib/announce.js')).default({ name: event.title, label })
+      const i = names.indexOf(event.page)
+      if (event.kind === 'new' && i >= 0) { turn(i); remember('page', event.page) }
+      await shown
+    } finally { showing = false }
   }
-  const fonts = { system: '-apple-system, "Segoe UI", sans-serif', rounded: 'ui-rounded, "SF Pro Rounded", sans-serif',
-    serif: 'ui-serif, Georgia, serif', mono: 'ui-monospace, Menlo, Consolas, monospace' }
   let names = [], skins = [], sheets = [], skin = 0, page = 0, hide
   // Shows which page and skin you are on, and fades away when you stop touching.
   const short = f => f.replace(/^\d+-|\.\w+$/g, '')
@@ -83,21 +95,39 @@
   }
   async function setup() {
     const config = await (await fetch(base + '/config')).json()
-    const t = words[config.settings.language] || words.en, ctx = { t, locale: t.locale }
-    document.documentElement.lang = config.settings.language
-    if (fonts[config.settings.font]) document.documentElement.style.setProperty('--font', fonts[config.settings.font])
+    // Known words are translated, names you have written yourself are shown as they are.
+    const { language = { words: {}, locale: 'en-GB' }, settings = {}, fonts = [] } = config, ctx = { t: word => language.words[word] || word, locale: language.locale }
+    words = ctx.t; announcing = settings.announce !== 'off'
+    const root = document.documentElement, use = (name, id) => {
+      const f = fonts.find(f => f.id === id)
+      if (!f) return
+      if (f.file) { const face = new FontFace(f.id, `url("${base}/fonts/${f.id}")`); document.fonts.add(face); face.load().catch(() => {}) }
+      root.style.setProperty(name, f.css)
+    }
+    root.lang = language.locale
+    use('--font', settings.font); use('--numbers', settings.numbers)
+    if (settings.night) {
+      const [from, to] = settings.night.split('-').map(Number)
+      const dusk = () => { const h = new Date().getHours(); document.body.classList.toggle('night', from < to ? h >= from && h < to : h >= from || h < to) }
+      dusk(); setInterval(dusk, 60000)
+    }
+    if (settings.weight) root.style.setProperty('--big', settings.weight)
     names = config.pages.map(p => p.file)
     skins = config.skins.map(s => s.file); sheets = config.skins.map(s => s.css)
     wear(Math.max(0, skins.indexOf(saved('skin'))))
     for (const p of config.pages) {
       const root = $('track').appendChild(document.createElement('div'))
       root.className = 'page'
-      const url = p.widgets ? `${base}/lib/buttons.js` : `${base}/pages/${encodeURIComponent(p.file)}`
+      const url = p.project ? `${base}/project/${p.project}` : p.widgets ? `${base}/lib/buttons.js` : `${base}/pages/${encodeURIComponent(p.file)}`
       const widgets = p.widgets?.map(n => config.widgets.find(w => w.name === n)).filter(Boolean)
-      try { updates.push((await import(url)).default(root, { ...p, widgets }, ctx)) }
+      try {
+        const update = (await import(url)).default(root, { ...p, widgets }, { ...ctx, picture: id => `${base}/picture/${encodeURIComponent(id)}` })
+        updates.push(p.project ? s => s.projects?.[p.project] && update?.(s.projects[p.project], s) : update)
+      }
       catch (e) { root.textContent = p.file + ': ' + e.message }
     }
-    turn(Math.max(0, names.indexOf(saved('page'))))
+    $('track').classList.add('drag') // Straight to the page, without sliding past the others.
+    turn(Math.max(0, names.indexOf(saved('page')))); $('track').offsetHeight; $('track').classList.remove('drag')
   }
   async function load() {
     try {
@@ -108,6 +138,7 @@
       if (!version) { await setup(); version = s.version }
       else if (version !== s.version) return location.reload()
       for (const update of updates) try { update?.(s) } catch {}
+      news(s.event).catch(() => {})
     } catch {}
     // The screen goes black when the computer is off, which spares the OLED.
     document.body.classList.toggle('off', Date.now() - lastOk > 15000)

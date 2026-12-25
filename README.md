@@ -27,9 +27,23 @@ Open http://localhost:8377/builder on the PC to change pages, widgets, skins, la
 Swipe sideways to change page, and up or down in the middle of the screen to change skin. The phone remembers both.
 
 - `pages/`: in name order. A `.json` file is a page of up to 8 widgets; a `.js` file like `01-clock.js` is a page written in code.
-- `widgets/`: one JSON file each, with `label`, `color`, `icon` (an SVG path on a `box` x `box` grid) and one of `open`, `key`, `do`, `minutes` or `show`.
+- `widgets/`: one JSON file each, with `label`, `icon` (an SVG path on a `box` x `box` grid) and one of `open`, `key`, `do`, `minutes` or `show`.
 - `skins/`: CSS with the colors.
+- `languages/`: the words and the date format, one file per language. The builder can edit, copy and delete them.
+- `fonts/`: put `.ttf`, `.otf` or `.woff2` files here, or add them in the builder. `built-in.json` lists fonts the iPhone already has.
 - `icons.json`: the icons the builder offers, from [Phosphor](https://phosphoricons.com) (MIT) and [Simple Icons](https://simpleicons.org) (CC0; the logos belong to their owners).
+
+## Project pages
+
+A real project can have a page of its own, designed for it. Claude Code makes one when a project starts, with the skill `panel-page` in `~/.claude/skills`. When a new page appears, its name takes over the screen for a few seconds and the panel goes there. The page hides after three days without changes. The builder's Projects tab can keep it, hide it, or turn the takeover off.
+
+A page is a folder in `projects/`:
+
+- `meta.json`: `title`, and `session` (a Claude Code session id) or `match` (a pattern for the session's name).
+- `page.js`: a module like `pages/01-clock.js`. Its update function gets the project's data as the first argument.
+- `data.json`: anything the page shows. `steps` is a list of `{ "text", "state", "note" }` with `done`, `now` or `left`, and `pictures` is `{ "id": { "file", "text" } }`. `data.mjs` can be used instead, to read figures the project already keeps.
+
+`projects.mjs` adds `working`, `since`, `helpers` and, if the data has none, the steps of the session's plan. It reads the files Claude Code keeps in `~/.claude`, which are not a public format, so an update can break that part. `projects/skybreak/` is an example. The other project folders are not in git.
 
 ## Stand
 

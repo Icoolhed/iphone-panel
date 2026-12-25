@@ -26,6 +26,8 @@
   .icons { display: flex; flex-wrap: wrap; gap: 4px; max-height: 150px; overflow: auto; }
   .icons button { padding: 6px; display: grid; } .icons svg { width: 20px; height: 20px; }
   svg { fill: currentColor; }
+  .words { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; } .words input { width: 100%; }
+  .note { color: #999; margin-top: 12px; }
   h2 { font-size: 13px; font-weight: 600; margin: 18px 0 8px; }
   #error { color: #ff6a5f; min-height: 1.3em; }
   @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
@@ -39,7 +41,7 @@
 <script>
   // Every change is saved at once; the phone and the preview reload by themselves.
   const $ = s => document.querySelector(s)
-  let data, tab = 'Pages', page = 0, picked = '', skin = 0, shown = ''
+  let data, tab = 'Pages', page = 0, picked = '', skin = 0, shown = '', words = false
 
   function el(tag, props = {}, ...kids) {
     const e = Object.assign(document.createElement(tag), props)
@@ -68,9 +70,15 @@
     return name
   }
 
+  function projectsTab() {
+    const list = data.projects.map(p => field(p.title, select(p.show, [['auto', 'While it is active'], ['always', 'Always'], ['never', 'Never']], show => send({ op: 'save', kind: 'project', name: p.name, data: show }))))
+    const announce = select(data.settings.announce || '', [['', 'Yes'], ['off', 'No']], announce => { shown = ''; save('settings', 'settings', { ...data.settings, announce }) })
+    return [el('div', {}, field('Show new projects', announce)), el('div', {}, ...list)]
+  }
+
   async function send(body) {
     const r = await fetch('/builder/api', { method: 'POST', body: JSON.stringify(body) }).catch(e => e)
-    $('#error').textContent = r.ok ? '' : 'Not saved. Is the server running?'
+    $('#error').textContent = r.ok ? '' : 'Not saved. ' + (r.status ? await r.text() : 'Is the server running?')
     if (r.ok) data = await r.json()
     draw()
   }
@@ -105,7 +113,6 @@
       const w = data.widgets.find(x => x.name === name) || { label: name }
       const t = el('button', { type: 'button', className: 'tile' + (name === picked ? ' on' : ''), draggable: true,
         onclick: () => { picked = name; draw() } }, w.icon ? icon(w.icon, w.box) : null, w.label)
-      if (w.icon) t.firstChild.style.color = w.color
       t.ondragstart = e => e.dataTransfer.setData('text', i)
       t.ondragover = e => e.preventDefault()
       t.ondrop = e => {
@@ -124,7 +131,7 @@
         button('New widget', () => {
           const name = free('widget', data.widgets.map(w => w.name))
           picked = name
-          save('widget', name, { label: 'New widget', color: '#636366', ...first(), open: 'https://' })
+          save('widget', name, { label: 'New widget', ...first(), open: 'https://' })
             .then(() => full || change({ widgets: [...p.widgets, name] }))
         })),
       el('h2', { textContent: 'Page' }),
@@ -152,7 +159,6 @@
       field('Name', input(w.label, label => update({ label }))),
       field('Does', select(type, [['open', 'Opens'], ['key', 'Presses keys'], ['do', 'Controls'], ['minutes', 'Timer (minutes)'], ['show', 'Shows']], t => retype(t, start[t]))),
       field('Value', value),
-      type !== 'show' && field('Color', input(w.color || '#636366', color => update({ color }), { type: 'color' })),
       type !== 'show' && field('Icon', icons),
       el('div', { className: 'line' },
         button('Remove', () => change({ widgets: p.widgets.filter(x => x !== name) })),
@@ -178,15 +184,45 @@
   }
 
   function settingsTab() {
-    const { settings } = data, set = changes => { shown = ''; save('settings', 'settings', { ...settings, ...changes }) }
-    return [el('div'), el('div', {},
-      field('Language', select(settings.language, [['en', 'English'], ['sv', 'Svenska']], language => set({ language }))),
-      field('Font', select(settings.font, [['', 'From the skin'], ['system', 'System'], ['rounded', 'Rounded'], ['serif', 'Serif'], ['mono', 'Monospace']], font => set({ font })))), el('div')]
+    const { settings, languages, fonts } = data
+    const set = changes => { shown = ''; return save('settings', 'settings', { ...settings, ...changes }) }
+    const lang = languages.find(l => l.code === settings.language) || languages.find(l => l.code === 'en')
+    const known = languages.find(l => l.code === 'en').words
+    const edit = changes => { shown = ''; save('language', lang.code, { ...lang, ...changes }) }
+    const fontList = first => [['', first], ...fonts.map(f => [f.id, f.file ? f.name + ' (your file)' : f.name])]
+    const own = fonts.find(f => f.file && (f.id === settings.font || f.id === settings.numbers))
+    const file = el('input', { type: 'file', accept: '.woff2,.woff,.ttf,.otf', hidden: true, onchange: () => {
+      const f = file.files[0], reader = new FileReader()
+      const type = f.name.split('.').pop().toLowerCase(), name = `${free(bare(f.name.slice(0, -type.length - 1)), [])}.${type}`
+      reader.onload = () => send({ op: 'save', kind: 'font', name, data: reader.result.split(',')[1] }).then(() => data.fonts.some(x => x.id === name) && set({ font: name }))
+      reader.readAsDataURL(f)
+    } })
+    return [
+      el('div', {},
+        field('Font', select(settings.font || '', fontList('From the skin'), font => set({ font }))),
+        field('Large numbers', select(settings.numbers || '', fontList('Same as the text'), numbers => set({ numbers }))),
+        field('Weight of large text', select(settings.weight || '', [['', 'From the skin'], ['200', 'Extra light'], ['300', 'Light'], ['400', 'Regular'], ['500', 'Medium'], ['600', 'Semibold'], ['700', 'Bold'], ['800', 'Extra bold']], weight => set({ weight }))),
+        el('div', { className: 'line' }, button('Add font file', () => file.click()), own && button('Delete file', () => confirm(`Delete the font ${own.name}?`)
+          && set({ font: settings.font === own.id ? '' : settings.font, numbers: settings.numbers === own.id ? '' : settings.numbers }).then(() => send({ op: 'delete', kind: 'font', name: own.id }))), file)),
+      el('div', {},
+        field('Language', select(lang.code, languages.map(l => [l.code, l.name]), language => set({ language }))),
+        field('Red at night', select(settings.night || '', [['', 'Never'], ['20-7', '20 to 7'], ['21-7', '21 to 7'], ['22-7', '22 to 7'], ['23-8', '23 to 8'], ['0-24', 'Always']], night => set({ night }))),
+        button(words ? 'Close words' : 'Edit words', () => { words = !words; draw() }),
+        words && el('div', { className: 'words' }, ...Object.keys(known).map(w => field(w, input(lang.words[w] ?? w, v => edit({ words: { ...lang.words, [w]: v || w } })))))),
+      words ? el('div', {},
+        field('Language name', input(lang.name, name => edit({ name }))),
+        field('Language code', input(lang.locale, locale => edit({ locale }))),
+        el('div', { className: 'line' },
+          button('Copy language', () => {
+            const code = free(lang.code, languages.map(l => l.code))
+            save('language', code, { ...lang, name: lang.name + ' 2' }).then(() => set({ language: code }))
+          }),
+          lang.code !== 'en' && button('Delete', () => confirm(`Delete the language ${lang.name}?`) && set({ language: 'en' }).then(() => send({ op: 'delete', kind: 'language', name: lang.code }))))) : '']
   }
 
   function draw() {
-    $('nav').replaceChildren(...['Pages', 'Skins', 'Settings'].map(t => button(t, () => { tab = t; draw() }, { className: t === tab ? 'on' : '' })))
-    const columns = { Pages: pagesTab, Skins: skinsTab, Settings: settingsTab }[tab]()
+    $('nav').replaceChildren(...['Pages', 'Projects', 'Skins', 'Settings'].map(t => button(t, () => { tab = t; draw() }, { className: t === tab ? 'on' : '' })))
+    const columns = { Pages: pagesTab, Projects: projectsTab, Skins: skinsTab, Settings: settingsTab }[tab]()
     $('main').replaceChildren(el('div', { className: 'cols' }, ...columns))
     preview(); fit()
   }
