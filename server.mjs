@@ -272,7 +272,7 @@ function watch(req, res) {
 setInterval(() => { for (const r of watching) r.write(':\n\n') }, 20000)
 // Hidden pages are only seen in the builder. If all are hidden, all are shown.
 function pagesFor(preview) {
-  const all = arranged(dir, projects, preview), hidden = String(json('settings.json', {}).hidden || '').split('|'), left = all.filter(p => !hidden.includes(p))
+  const all = arranged(dir, projects, preview), hidden = String(json('settings.json', {}).hidden || '').split('|'), left = all.filter(p => !hidden.includes(p.file || p))
   return preview || !left.length ? all : left
 }
 const shownPages = () => pagesFor(false).map(p => p.file || p), allPages = () => pagesFor(true).map(p => p.file || p)

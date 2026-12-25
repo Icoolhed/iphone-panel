@@ -35,7 +35,7 @@ Pull a widget in the preview to move it and pull its corner to resize it. The ar
 
 Swipe sideways to change page, and up or down in the middle of the screen to change skin. The phone remembers both, and the builder always shows the same page, skin and background as the phone: change one and the other follows (`lib/look.js`).
 
-A page can have a skin of its own: choose it under Colors in the builder. Swiping up or down on that page then changes only that page. The eye on the open page's tab hides it on the phone. Hidden pages are gathered under the others, and you can still change them there.
+A page can have a skin of its own: choose it under Colors in the builder. Swiping up or down on that page then changes only that page. The eye on the open page's tab hides it on the phone, also for the page of a project. Hidden pages are gathered under the others, and you can still change them there.
 
 - `pages/`: shown in the order you have pulled them to in the builder. A `.json` file is a page of widgets. Without `layout` it arranges up to 8 widgets by itself. With it, each widget has `at` (column, row, width and height on 12 columns and 6 rows) and may have `look`, `color`, `align`, `font`, `digits` (other number signs, such as `han`), `sep` (between the numbers of a clock) and `move` (the animation). A `.js` file is a page written in code.
 - `widgets/`: one JSON file each, with `label`, `icon` (an SVG path on a `box` x `box` grid) and one of `open`, `key`, `do`, `minutes` or `show`.
@@ -55,7 +55,7 @@ Behind the pages there are dots drawn by `lib/field.js` (waves, contour lines, a
 
 Under Shuffle in the builder, skins and backgrounds can change by themselves, each at its own pace, from all of them or only the ones with a heart. A shuffled background is on every page except the projects' own, and pages with their own skin keep it.
 
-When the computer or the panel starts, thousands of grains move through a small world, become the time and leave again, and the page and skin you had last come forward (`lib/start.js`, drawn with WebGL). There are seven ways for them to come and go: a new one each time, one that suits the page's background, or always the same. A tap skips it, and it can be turned off in Settings.
+When the computer or the panel starts, thousands of grains move through a small world, become the time and leave again, and the page and skin you had last come forward (`lib/start.js`, drawn with WebGL). There are fifteen ways for them to come and go: a new one each time, one that suits the page's background, or always the same. A tap skips it, and it can be turned off in Settings.
 
 A new, empty page can start from a ready-made one (`presets.json`).
 

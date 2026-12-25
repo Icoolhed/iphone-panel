@@ -139,10 +139,13 @@
     built.forEach((b, i) => { const lap = Math.round(((before + at) / 2 - i) / n); b.root.style.transform = lap ? `translateX(${lap * n * 100}%)` : '' })
     $('track').style.transform = `translate3d(calc(${-100 * to}% + ${x}px), ${y}px, 0)`
   }
+  // How often each page is opened, for the start animation with the towers.
+  const visits = () => { try { return JSON.parse(localStorage.visits) || {} } catch { return {} } }
   function turn(i) {
     near(); const n = names.length || 1
     laps += Math.floor(i / n); page = (i % n + n) % n; see()
     place(); stand()
+    const v = visits(); v[names[page]] = (v[names[page]] || 0) + 1; localStorage.visits = JSON.stringify(v)
     if (!lost) dispatchEvent(new CustomEvent('turned', { detail: names[page] }))
   }
   let settled, lost
@@ -376,7 +379,7 @@
       const style = matches ? suits(here?.paint ? '' : !here?.project && shuffled || here?.field || (here?.project ? '' : here?.back) || panelField) : kinds.includes(show) ? show : kinds.includes(starts) ? starts : others[Math.floor(Math.random() * others.length)]
       localStorage.start = style
       const { shown, over } = start({ style, picture: matches && $('back').lastElementChild, text: now.toTimeString().slice(0, 5), font: css.getPropertyValue('--numbers') || css.getPropertyValue('--font'), weight: css.getPropertyValue('--big').trim() || 600,
-        line: mine.line || css.getPropertyValue('--line'), color: mine.text || css.getPropertyValue('--figure') || css.getPropertyValue('--text'), root: built[page]?.root })
+        line: mine.line || css.getPropertyValue('--line'), color: mine.text || css.getPropertyValue('--figure') || css.getPropertyValue('--text'), visits: names.map(n => visits()[n] || 0) })
       await shown; body.add('arrive'); body.remove('starting'); await over
     } catch (e) { console.error('start', e) } finally { body.remove('starting'); beginning = false; setTimeout(() => body.remove('arrive'), 1200) }
   }

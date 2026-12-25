@@ -425,7 +425,7 @@
     const tab = p => {
       const i = data.pages.indexOf(p), off = away.includes(p.file), b = button(p.title, () => { if (performance.now() - (b.pulled || -999) > 200) { page = i; picked = ''; draw() } }, { className: i === page ? 'on' : '' })
       // The eye is on the page you have open, and on the hidden ones.
-      if (!p.project && (off || i === page)) b.append(el('i', { className: 'eye', title: off ? 'Show on the phone' : 'Hide on the phone', innerHTML: `<svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.500 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>${off ? '<path d="M4 20 20 4"/>' : ''}</svg>`, onclick: e => { e.stopPropagation(); hide(p.file) }, onpointerdown: e => e.stopPropagation() }))
+      if (off || i === page) b.append(el('i', { className: 'eye', title: off ? 'Show on the phone' : 'Hide on the phone', innerHTML: `<svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.500 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>${off ? '<path d="M4 20 20 4"/>' : ''}</svg>`, onclick: e => { e.stopPropagation(); hide(p.file) }, onpointerdown: e => e.stopPropagation() }))
       if (off) b.classList.add('off'); else { b.dataset.page = '1'; b.onpointerdown = e => pull(b, e); b.ondragstart = e => e.preventDefault() }
       return b
     }
@@ -713,7 +713,13 @@
   const projectStrip = () => data.projects.map((p, i) => button(p.title, () => { project = i; draw() }, { className: i === project ? 'on' : '' }))
   function projectMiddle() {
     const p = data.projects[project]
-    return p && el('div', { className: 'narrow' }, field('Show on the phone', select(p.show, [['auto', 'While it is active'], ['always', 'Always'], ['never', 'Never']], show => save('project', p.name, show))))
+    // Hidden here is the same as hidden with the eye on its tab, so it is easy to find again.
+    const file = 'project:' + p?.name, off = hidden().includes(file)
+    return p && el('div', { className: 'narrow' }, field('Show on the phone', select(off ? 'never' : p.show, [['auto', 'While it is active'], ['always', 'Always'], ['never', 'Never']], show => {
+      if (show === 'never' && data.pages.some(x => x.file === file)) return off || hide(file)
+      if (off) hide(file)
+      save('project', p.name, show)
+    })))
   }
   const language = () => data.languages.find(l => l.code === data.settings.language) || data.languages.find(l => l.code === 'en')
   // Skins and backgrounds that change by themselves, each with its own pace and its own favorites.
@@ -762,8 +768,9 @@
   }
   // The same start animation here and on the phone.
   let played = ''
+  const STARTS = ['line', 'rain', 'stars', 'embers', 'sea', 'orbit', 'sound', 'towers', 'cube', 'flip', 'core', 'pixels', 'portal', 'dial', 'snap'].map(x => [x, x[0].toUpperCase() + x.slice(1)])
   async function playStart() {
-    const all = ['line', 'rain', 'stars', 'embers', 'sea', 'orbit', 'sound'].filter(x => x !== played), now = data.settings.start || ''
+    const all = STARTS.map(x => x[0]).filter(x => x !== played), now = data.settings.start || ''
     played = now === 'page' ? '' : now || all[Math.floor(Math.random() * all.length)]
     await new Promise(r => setTimeout(r, 250)); fetch('/builder/preview/start/' + played, { method: 'POST' }).catch(() => {}); frame.contentWindow.begin(played || true)
   }
@@ -776,7 +783,7 @@
       field('Red at night', select(s.night || '', [['', 'Never'], ['20-7', '20 to 7'], ['21-7', '21 to 7'], ['22-7', '22 to 7'], ['23-8', '23 to 8'], ['0-24', 'Always']], night => setting({ night }))),
       field('Black screen when you are away', select(s.rest || '', [['5', 'After 5 minutes'], ['', 'After 10 minutes'], ['30', 'After 30 minutes'], ['60', 'After an hour'], ['off', 'Never']], rest => setting({ rest }))),
       field('Announce new projects', select(s.announce || '', [['', 'Yes'], ['off', 'No']], announce => setting({ announce }))),
-      field('Start animation', select(s.start || '', [['', 'A new one each time'], ['page', 'One that suits the page'], ['line', 'Line'], ['rain', 'Rain'], ['stars', 'Stars'], ['embers', 'Embers'], ['sea', 'Sea'], ['orbit', 'Orbit'], ['sound', 'Sound'], ['off', 'Off']], start => setting({ start }))),
+      field('Start animation', select(s.start || '', [['', 'A new one each time'], ['page', 'One that suits the page'], ...STARTS, ['off', 'Off']], start => setting({ start }))),
       field('Player shows', select(s.player || '', [['', 'Music'], ['browser', 'The browser'], ['last', 'What played last']], player => setting({ player }))),
       field('Sound waves follow', select(s.sound || '', [['', 'Spotify first, then what plays'], ['Aux', 'Sonar Aux'], ['Media', 'Sonar Media'], ['Gaming', 'Sonar Game'], ['Chat', 'Sonar Chat'], ['default', 'The default speakers']], sound => setting({ sound })))),
       s.start !== 'off' && el('div', { style: 'margin-bottom: 14px' }, button('Show start animation', () => { scrollTo({ top: 0 }); line.then(() => frame.contentWindow.load(true)); line.then(playStart) })),
@@ -824,7 +831,7 @@
       if ($('faces').textContent !== css) $('faces').textContent = css
       part('strip', [fontFor, s.weight], fontStrip); part('middle', [fontFor, group, s[fontFor], s.font, data.fonts.length], fontMiddle); part('side', '', () => [])
     } else if (tab === 'Projects') {
-      part('strip', [project, data.projects.map(p => p.title)], projectStrip); part('middle', data.projects[project] && [data.projects[project].name, data.projects[project].show], projectMiddle); part('side', '', () => [])
+      part('strip', [project, data.projects.map(p => p.title)], projectStrip); part('middle', data.projects[project] && [data.projects[project].name, data.projects[project].show, s.hidden], projectMiddle); part('side', '', () => [])
     } else {
       part('strip', '', () => []); part('middle', [s, words, language().code, data.languages.length], settingsMiddle); part('side', '', () => [])
     }
