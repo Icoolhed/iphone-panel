@@ -79,7 +79,7 @@ export function builder(dir, projects, restart) {
       write('pages', safe(name) + '.json', page)
     },
     skin(name, css) { fs.writeFileSync(at('skins', named(name) + '.css'), String(css)) },
-    settings(_, s) { write('.', 'settings.json', Object.fromEntries(['language', 'font', 'numbers', 'weight', 'night', 'announce', 'field', 'rest', 'order'].map(k => [k, String(s[k] ?? '')]))) },
+    settings(_, s) { write('.', 'settings.json', Object.fromEntries(['language', 'font', 'numbers', 'weight', 'night', 'announce', 'field', 'rest', 'order', 'start', 'skinEvery', 'skinFrom', 'skinLikes', 'backEvery', 'backFrom', 'backLikes'].map(k => [k, String(s[k] ?? '')]))) },
     language(name, l) {
       Intl.getCanonicalLocales(l.locale) // Throws on a code that does not exist, which would stop the clock.
       write('languages', safe(name) + '.json', { name: String(l.name), locale: l.locale, words: l.words })
@@ -121,6 +121,8 @@ export function builder(dir, projects, restart) {
   function rename(name, to) {
     if (list('skins', '.css').some(f => f.toLowerCase() === to.toLowerCase() + '.css') && to.toLowerCase() !== name.toLowerCase()) throw new Error('That name is taken')
     fs.renameSync(at('skins', named(name) + '.css'), at('skins', named(to) + '.css'))
+    const s = json('settings.json'), likes = String(s.skinLikes || '').split('|')
+    if (likes.includes(name + '.css')) write('.', 'settings.json', { ...s, skinLikes: likes.map(x => (x === name + '.css' ? to + '.css' : x)).join('|') })
   }
   // The order is kept in the settings. The files keep their names.
   function order(files) {

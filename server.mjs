@@ -225,7 +225,7 @@ async function space(name) {
   if (!s.data) await s.busy
   return s.data
 }
-const LIB = ['buttons.js', 'announce.js', 'field.js', 'start.js']
+const LIB = ['buttons.js', 'announce.js', 'field.js', 'start.js', 'look.js']
 const films = () => (fs.existsSync(at('films')) ? list('films', '.mp4') : []).map(f => f.slice(0, -4)), STARTED = Date.now()
 function config(preview) {
   const settings = { language: 'en', font: '', numbers: '', weight: '', night: '', announce: '', field: '', rest: '', ...json('settings.json', {}) }
@@ -243,6 +243,47 @@ function config(preview) {
     widgets: [...list('widgets', '.json').map(f => ({ label: 'Error in ' + f, ...json('widgets/' + f), name: f.slice(0, -5) })), ...projects.widgets()],
   }
 }
+// What is shown right now. The phone and the builder both say when they change it, and both follow, so they always show the same.
+const last = (() => { try { return JSON.parse(read('look.json')) } catch { return {} } })()
+const look = { n: Date.now(), page: '', skin: '', back: String(last.back || '') }, slots = last.slots || {}, watching = new Set()
+const tell = data => { for (const r of watching) r.write(`data: ${JSON.stringify(data)}\n\n`) }
+function show(changes) { Object.assign(look, changes); look.n++; tell(look) }
+function watch(req, res) {
+  res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' })
+  res.write(`data: ${JSON.stringify(look)}\n\n`); watching.add(res); res.on('close', () => watching.delete(res)); res.on('error', () => {})
+}
+setInterval(() => { for (const r of watching) r.write(':\n\n') }, 20000)
+const shownPages = () => arranged(dir, projects).map(p => p.file || p)
+
+// Shuffle: skins and backgrounds change by themselves, each at its own pace and from its own favorites. All in a pool are shown before one comes again.
+const POOLS = { skin: () => list('skins', '.css'), back: () => ['waves', 'lines', 'planet', 'sound', 'cover', 'earth', 'sun', ...films(), ...pictures(dir).map(f => 'own:' + f)] }, bags = {}
+function pool(kind, s) {
+  const all = POOLS[kind](), likes = String(s[kind + 'Likes'] || '').split('|')
+  return s[kind + 'From'] === 'likes' ? all.filter(x => likes.includes(x)) : all
+}
+function another(kind, s) {
+  const from = pool(kind, s); let bag = (bags[kind] || []).filter(x => from.includes(x) && x !== look[kind])
+  if (!bag.length) bag = from.filter(x => x !== look[kind]).map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1])
+  const next = bag.pop(); bags[kind] = bag
+  if (next) show({ [kind]: next })
+}
+const keep = () => { try { fs.writeFileSync(at('look.json'), JSON.stringify({ back: look.back, slots })) } catch {} }
+function shuffle() {
+  if (!watching.size) return // Nobody sees it.
+  let s; try { s = JSON.parse(read('settings.json')) } catch { return }
+  if (look.page && !shownPages().includes(look.page)) show({ page: '' }) // A page that is gone. The phone says where it went.
+  const before = JSON.stringify([look.back, slots])
+  for (const kind of ['skin', 'back']) {
+    const every = Number(s[kind + 'Every']) || 0
+    if (!every) { delete slots[kind]; if (kind === 'back' && look.back && s.backEvery !== 'hand') show({ back: '' }); continue }
+    const slot = every + '/' + Math.floor((Date.now() / 60000 - new Date().getTimezoneOffset()) / every)
+    if (slots[kind] === slot && (kind === 'skin' || !look.back || pool(kind, s).includes(look.back)) || !look.page) continue
+    slots[kind] = slot; another(kind, s)
+  }
+  if (JSON.stringify([look.back, slots]) !== before) keep()
+}
+setInterval(shuffle, 2000)
+
 // Kept for a moment, because the phone asks often right after a press.
 const versions = {}
 function version(preview) {
@@ -281,7 +322,9 @@ function media(req, res, file, fresh) {
 function panel(req, res, preview, what, arg, to, ...more) {
   if (req.method === 'GET') {
     if (!what) return send(res, 200, 'text/html', read('index.html'))
-    if (what === 'stats') { lastSeen = Date.now(); return send(res, 200, 'application/json', JSON.stringify({ ...state, version: version(preview), started: STARTED })) }
+    if (what === 'stats') { lastSeen = Date.now(); return send(res, 200, 'application/json', JSON.stringify({ ...state, version: version(preview), started: STARTED, look })) }
+    if (what === 'look') return watch(req, res)
+    if (what === 'back' && /^(waves|lines|planet|sound)$/.test(arg)) return media(req, res, at('lib', 'backs', arg + '.jpg'))
     if (what === 'art') return send(res, 200, 'image/jpeg', art)
     // A project's own files. They may change at any time, so the phone asks for them each time.
     if (what === 'project' && to) {
@@ -305,6 +348,22 @@ function panel(req, res, preview, what, arg, to, ...more) {
     const face = what === 'fonts' && fonts(dir).flatMap(f => f.faces || []).find(f => f.file === arg)
     if (face) return media(req, res, at('fonts', face.path))
   }
+  const own = !preview || req.headers.origin === 'http://' + req.headers.host
+  if (req.method === 'POST' && what === 'look' && own) {
+    let body = ''; req.setEncoding('utf8'); req.on('data', d => { body += d; if (body.length > 2000) req.destroy() })
+    return req.on('end', () => {
+      let page, skin; try { ({ page, skin } = JSON.parse(body)) } catch {}
+      if (!shownPages().includes(page) || !list('skins', '.css').includes(skin)) return send(res, 409, 'text/plain', 'Not here')
+      if (page !== look.page || skin !== look.skin) show({ page, skin })
+      send(res, 200, 'application/json', JSON.stringify(look))
+    })
+  }
+  // The builder picks a skin or a background, or with nothing after it, another one from the pool.
+  if (req.method === 'POST' && what === 'pick' && preview && own && Object.hasOwn(POOLS, arg)) {
+    const x = decodeURIComponent(to || '')
+    if (!x) another(arg, json('settings.json', {})); else if (POOLS[arg]().includes(x)) show({ [arg]: x })
+    keep(); return send(res, 204, 'text/plain')
+  }
   if (req.method === 'POST' && preview) return send(res, 204, 'text/plain')
   if (req.method === 'POST' && what === 'do' && commands.has(arg)) { act(arg); return send(res, 204, 'text/plain') }
   if (req.method === 'POST' && what === 'level' && /^(100|\d{1,2})$/.test(arg)) { act('level ' + arg); return send(res, 204, 'text/plain') }
@@ -316,6 +375,8 @@ function panel(req, res, preview, what, arg, to, ...more) {
 const server = http.createServer((req, res) => {
   const [, first, second, ...rest] = new URL(req.url, 'http://x').pathname.split('/')
   if (first === 'k' && second === KEY) return panel(req, res, false, ...rest)
+  // What the builder saves is on the phone at once.
+  if (first === 'builder' && second === 'api' && req.method === 'POST') res.on('finish', () => { delete versions.false; delete versions.true; shuffle(); tell({}) })
   if (first === 'builder' && local(req)) return second === 'preview' ? panel(req, res, true, ...rest) : (delete versions.true, builder(req, res, second))
   send(res, 404, 'text/plain', 'Not found')
 }).listen(PORT, HOST, () => {

@@ -28,6 +28,11 @@
   .saved { display: inline-flex; } .saved .chip { border-radius: 7px 0 0 7px; } .saved .chip + button { border-radius: 0 7px 7px 0; padding: 7px 10px; color: #8a8a90; }
   .finder { display: grid; gap: 8px; } .icons { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; max-height: 324px; overflow-y: auto; } .icons button { padding: 0; height: 34px; display: grid; place-items: center; background: none; } .icons button:hover { background: #252528; } .icons .on, .icons .on:hover { background: #ececec; } .icons svg { width: 20px; height: 20px; }
   .narrow { max-width: 300px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 12px 0 32px; } .pace select { width: auto; } .few { color: #8d8d92; } .few[hidden] { display: none; }
+  .tile { position: relative; transition: opacity .15s; } .tile.out { opacity: .4; } .tile .see { display: block; width: 100%; padding: 0; background: none; text-align: left; } .tile small { display: block; padding: 6px 2px 0; font-size: 13px; color: #b4b4b8; }
+  .tile video, .tile img, .sample { display: block; width: 100%; aspect-ratio: 844 / 390; object-fit: cover; border-radius: 8px; background: #000; box-shadow: 0 0 0 1px #2b2b2e; } .tile.now video, .tile.now img, .tile.now .sample { box-shadow: 0 0 0 2px #fff; }
+  .sample { position: relative; overflow: hidden; } .sample b { position: absolute; left: 12px; top: 50%; transform: translateY(-58%); font: 600 30px/1 "Segoe UI"; letter-spacing: -1px; } .sample i { position: absolute; left: 12px; right: 12px; bottom: 11px; height: 3px; }
+  .heart { position: absolute; top: 4px; right: 4px; padding: 6px; background: none !important; } .heart svg { width: 20px; height: 20px; fill: #0006; stroke: #fff; stroke-width: 1.8; } .liked .heart svg { fill: #fff; }
   .colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 0 14px; } input[type=color] { padding: 3px; height: 44px; }
   .swatch { display: inline-flex; align-items: center; gap: 9px; } .swatch i { width: 30px; height: 18px; border-radius: 4px; border-bottom: 4px solid; font: 700 10px/13px "Segoe UI"; text-align: center; }
   .fonts { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; margin-top: 14px; }
@@ -151,12 +156,36 @@
   let shown = ''
   function preview() {
     const file = tab === 'Projects' && data.projects[project] ? 'project:' + data.projects[project].name : data.pages[page]?.file
-    const hash = `page=${encodeURIComponent(file)}&skin=${encodeURIComponent((data.skins[skin]?.name || '') + '.css')}`
+    const hash = `page=${encodeURIComponent(file)}&skin=${encodeURIComponent((data.skins[skin]?.name || '') + '.css')}&back=${encodeURIComponent(shuffled)}`
+    if (shown && hash !== shown) link?.tell()
     if (hash !== shown) { if (shown) frame.contentWindow.location.replace('/builder/preview#' + hash); else frame.src = '/builder/preview#' + hash }
     shown = hash
     mark()
   }
   const inside = () => frame.contentDocument
+  // The phone and the builder show the same. What one of them changes, the other follows.
+  let link, shuffled = '', fetched = 0
+  const mine = () => {
+    const file = tab === 'Projects' && data.projects[project] ? 'project:' + data.projects[project].name : data.pages[page]?.file
+    return data.pages.some(p => p.file === file) && { page: file, skin: data.skins[skin].name + '.css', back: shuffled } // A project that is hidden is only seen here.
+  }
+  function goTo(i) {
+    page = i; picked = ''
+    const own = data.projects.findIndex(p => 'project:' + p.name === data.pages[i].file)
+    if (own >= 0) project = own; else if (tab === 'Projects') tab = 'Pages'
+  }
+  function follow(l) {
+    if (pulling || held || typed.size || waiting) return
+    const i = data.pages.findIndex(p => p.file === l.page), s = data.skins.findIndex(x => x.name + '.css' === l.skin)
+    if (i < 0 || s < 0) {
+      if (Date.now() - fetched > 3000) { fetched = Date.now(); fetch('/builder/api').then(r => r.json()).then(d => { if (waiting || typed.size) return; const open = data.pages[page]?.file; data = d; page = Math.max(0, d.pages.findIndex(p => p.file === open)) }).catch(() => {}) }
+      return
+    }
+    if (s !== skin && tab === 'Skins') { document.activeElement?.blur?.(); if (waiting) return } // A name you were typing is saved on the right skin.
+    skin = s; shuffled = l.back
+    if (mine()?.page !== l.page) goTo(i)
+    draw()
+  }
   function mark() {
     const doc = inside()
     if (!doc?.head) return
@@ -263,7 +292,7 @@
   }
   frame.addEventListener('load', () => {
     const win = frame.contentWindow
-    let held, done = 0
+    let done = 0
     const at = e => tab === 'Pages' && data.pages[page]?.widgets && e.target.closest?.('[data-widget]')
     const stop = e => { e.stopImmediatePropagation(); e.preventDefault() }
     const corner = (w, e) => { const r = w.getBoundingClientRect(); return r.right - e.clientX < 22 && r.bottom - e.clientY < 22 }
@@ -303,8 +332,9 @@
     win.addEventListener('keydown', key)
     win.addEventListener('turned', e => {
       const i = data.pages.findIndex(p => p.file === e.detail)
-      if (tab === 'Pages' && i >= 0 && i !== page) { page = i; picked = ''; draw() }
+      if (i >= 0 && i !== page) { goTo(i); draw() }
     })
+    win.addEventListener('worn', e => { const i = data.skins.findIndex(s => s.name + '.css' === e.detail); if (i >= 0 && i !== skin) { skin = i; draw() } })
     mark()
   })
   // Arrow keys move the picked widget, and with Shift they resize it.
@@ -328,7 +358,7 @@
   const change = changes => { const { file, ...now } = data.pages[page]; return save('page', bare(file), { ...now, ...changes }) }
   const widget = () => data.widgets.find(w => w.name === picked)
   // Pull a page to its place. Nothing in the row is moved for real until you let go, so the pull is never lost.
-  let pulling = false
+  let pulling = false, held
   function pull(b, i, e) {
     if (e.button) return
     const row = b.parentElement, all = [...row.querySelectorAll('[data-page]')], home = row.getBoundingClientRect(), x = e.clientX, y = e.clientY
@@ -643,6 +673,50 @@
     return p && el('div', { className: 'narrow' }, field('Show on the phone', select(p.show, [['auto', 'While it is active'], ['always', 'Always'], ['never', 'Never']], show => save('project', p.name, show))))
   }
   const language = () => data.languages.find(l => l.code === data.settings.language) || data.languages.find(l => l.code === 'en')
+  // Skins and backgrounds that change by themselves, each with its own pace and its own favorites.
+  const likes = kind => String(data.settings[kind + 'Likes'] || '').split('|').filter(Boolean)
+  const pick = (kind, x = '') => { line = line.then(() => fetch(`/builder/preview/pick/${kind}/${encodeURIComponent(x)}`, { method: 'POST' })).catch(() => {}) }
+  function backs() {
+    const at = '/builder/preview', film = src => { const v = el('video', { src: src + '#t=2', muted: true, loop: true, playsInline: true, preload: 'metadata' }); v.onmouseenter = () => v.play().catch(() => {}); v.onmouseleave = () => v.pause(); return v }
+    const image = src => el('img', { src, alt: '', loading: 'lazy', draggable: false })
+    return [['waves', 'Waves'], ...BACKS().filter(([f]) => f !== 'off')].map(([f, title]) => [f, title.replace('Film: ', ''), () => data.films.includes(f) ? film(`${at}/film/${f}.mp4`)
+      : f.startsWith('own:') ? (/\.(mp4|webm)$/.test(f) ? film : image)(`${at}/own/${encodeURIComponent(f.slice(4))}`) : image(/^(earth|sun)$/.test(f) ? `${at}/space/${f}` : f === 'cover' ? at + '/art' : `${at}/back/${f}`)])
+  }
+  function skinSample(css) {
+    const face = el('b', { textContent: '12:45' }), hot = el('i'), all = el('span', { className: 'sample' }, face, hot)
+    all.style.background = colorIn(css, 'bg'); face.style.color = colorIn(css, 'text'); hot.style.background = `linear-gradient(90deg, ${colorIn(css, 'line')} 70%, ${colorIn(css, 'hot')} 70%)`
+    return all
+  }
+  function tile(kind, x, title, picture) {
+    const heart = el('button', { type: 'button', className: 'heart', title: 'Favorite', ariaLabel: 'Favorite: ' + title, innerHTML: '<svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a5 5 0 0 1 7.1-7.1l.6.6.6-.6A5 5 0 0 1 19.7 13z"/></svg>', onclick: () => {
+      const now = likes(kind); setting({ [kind + 'Likes']: (now.includes(x) ? now.filter(y => y !== x) : [...now, x]).join('|') })
+    } })
+    const all = el('div', { className: 'tile' }, el('button', { type: 'button', className: 'see', onclick: () => {
+      if (kind === 'skin') { skin = data.skins.findIndex(s => s.name + '.css' === x); return draw() }
+      if (!data.settings.backEvery) setting({ backEvery: 'hand' })
+      shuffled = x; pick(kind, x); draw()
+    } }, picture(), el('small', { textContent: title })), heart)
+    all.dataset.kind = kind; all.dataset.of = x
+    return all
+  }
+  function lit() {
+    for (const t of document.querySelectorAll('.tile')) {
+      const { kind, of } = t.dataset, liked = likes(kind).includes(of)
+      t.classList.toggle('now', of === (kind === 'skin' ? data.skins[skin].name + '.css' : shuffled)); t.classList.toggle('liked', liked); t.lastElementChild.setAttribute('aria-pressed', liked)
+      t.classList.toggle('out', data.settings[kind + 'From'] === 'likes' && !liked)
+    }
+    for (const n of document.querySelectorAll('.few')) n.hidden = data.settings[n.dataset.kind + 'From'] !== 'likes' || likes(n.dataset.kind).length > 0
+  }
+  function shuffleMiddle() {
+    const s = data.settings, paces = [['5', 'Every 5 minutes'], ['15', 'Every 15 minutes'], ['60', 'Every hour'], ['180', 'Every 3 hours'], ['1440', 'Every day']]
+    const half = (kind, title, first, tiles) => {
+      const few = el('span', { className: 'few', textContent: 'Press a heart to choose.' }); few.dataset.kind = kind
+      return [el('h2', { textContent: title }), el('div', { className: 'row pace' }, select(s[kind + 'Every'] || '', [...first, ...paces], v => setting({ [kind + 'Every']: v })),
+        select(s[kind + 'From'] || '', [['', 'All of them'], ['likes', 'Only favorites']], v => setting({ [kind + 'From']: v })), (kind === 'skin' || s[kind + 'Every']) && button('Next', () => pick(kind)), few), el('div', { className: 'tiles' }, ...tiles)]
+    }
+    return [half('skin', 'Colors', [['', 'Do not change']], data.skins.map(x => tile('skin', x.name + '.css', plain(x.name), () => skinSample(x.css)))),
+      half('back', 'Backgrounds', [['', 'Each page has its own'], ['hand', 'The one I pick']], backs().map(([f, title, picture]) => tile('back', f, title, picture)))]
+  }
   function settingsMiddle() {
     const s = data.settings, lang = language(), known = data.languages.find(l => l.code === 'en').words
     const edit = changes => { const { code, ...now } = language(); type('language', code, { ...now, ...changes }) }
@@ -652,8 +726,8 @@
       field('Red at night', select(s.night || '', [['', 'Never'], ['20-7', '20 to 7'], ['21-7', '21 to 7'], ['22-7', '22 to 7'], ['23-8', '23 to 8'], ['0-24', 'Always']], night => setting({ night }))),
       field('Black screen when you are away', select(s.rest || '', [['5', 'After 5 minutes'], ['', 'After 10 minutes'], ['30', 'After 30 minutes'], ['60', 'After an hour'], ['off', 'Never']], rest => setting({ rest }))),
       field('Announce new projects', select(s.announce || '', [['', 'Yes'], ['off', 'No']], announce => setting({ announce }))),
-      field('Start animation', select(s.start || '', [['', 'Yes'], ['off', 'No']], start => setting({ start })))),
-      s.start !== 'off' && el('div', { style: 'margin-bottom: 14px' }, button('Show start animation', () => { scrollTo({ top: 0 }); frame.contentWindow.begin() })),
+      field('Start animation', select(s.start || '', [['', 'A new one each time'], ['page', 'One that suits the page'], ['line', 'Line'], ['rain', 'Rain'], ['stars', 'Stars'], ['embers', 'Embers'], ['sea', 'Sea'], ['orbit', 'Orbit'], ['sound', 'Sound'], ['off', 'Off']], start => setting({ start })))),
+      s.start !== 'off' && el('div', { style: 'margin-bottom: 14px' }, button('Show start animation', () => { scrollTo({ top: 0 }); line.then(() => frame.contentWindow.load(true)); setTimeout(() => frame.contentWindow.begin(true), 250) })),
       el('div', { className: 'row' }, button(words ? 'Close words' : 'Edit words', () => { words = !words; draw() }),
         words && button('Copy language', () => {
           const { code, ...now } = language(), next = free(code, data.languages.map(l => l.code))
@@ -678,9 +752,10 @@
   function draw() {
     page = Math.max(0, Math.min(page, data.pages.length - 1)); skin = Math.min(skin, data.skins.length - 1); project = Math.max(0, Math.min(project, data.projects.length - 1))
     if (!data.fonts.some(f => f.group === group)) group = (data.fonts.find(f => f.id === data.settings[fontFor]) || data.fonts.find(f => !f.own) || data.fonts[0]).group
-    part('nav', '', () => ['Pages', 'Projects', 'Skins', 'Fonts', 'Settings'].map(t => button(t, () => { tab = t; draw() }, { className: t === tab ? 'on' : '' })))
+    part('nav', '', () => ['Pages', 'Projects', 'Skins', 'Shuffle', 'Fonts', 'Settings'].map(t => button(t, () => { const own = data.projects.findIndex(p => 'project:' + p.name === data.pages[page]?.file); if (own >= 0) project = own; tab = t; draw() }, { className: t === tab ? 'on' : '' })))
     $('undo').disabled = !data.undo && !waiting
     part('note', [error, data.old], () => error ? [error] : data.old === true ? ['The panel has been updated.', button('Restart', restart)] : data.old === undefined ? ['The panel is running an older version and needs a restart.'] : [])
+    if (tab === 'Projects') { const i = data.pages.findIndex(p => p.file === 'project:' + data.projects[project]?.name); if (i >= 0) page = i }
     const p = data.pages[page], w = widget(), s = data.settings
     if (tab === 'Pages') {
       part('strip', [page, data.pages.map(p => [p.file, p.title])], pageStrip)
@@ -688,6 +763,9 @@
       part('side', [p.file, w && p.widgets?.includes(picked) && keptAs(w, p.layout?.[picked] || {}), w && p.widgets?.includes(picked) ? [picked, typeOf(w), w.do, w.show, ['zone', 'volume', 'mixer'].includes(w.show) && w.with, w.icon, w.badge?.d, p.layout?.[picked]?.look, p.layout?.[picked]?.sep, p.layout?.[picked]?.move, p.layout?.[picked]?.font, p.layout?.[picked]?.digits, p.layout?.[picked]?.align, !!p.layout?.[picked]?.color] : [!!p.layout, p.field, p.widgets?.length]], pageSide)
     } else if (tab === 'Skins') {
       part('strip', [skin, data.skins], skinStrip); part('middle', [data.skins[skin].name, !!inSkin(data.skins[skin].css, 'plate'), !!inSkin(data.skins[skin].css, 'edge'), ownCss, undos && data.undo, undos], skinMiddle); part('side', [skin, data.skins.length, document.activeElement?.closest('#side') ? '' : data.skins[skin].name], skinSide)
+    } else if (tab === 'Shuffle') {
+      part('strip', '', () => []); part('side', '', () => [])
+      part('middle', [data.skins, data.films, data.pictures, ...['skin', 'back'].flatMap(k => [s[k + 'Every'], s[k + 'From']])], shuffleMiddle); lit()
     } else if (tab === 'Fonts') {
       const css = data.fonts.flatMap(f => (f.faces || []).map(x => `@font-face { font-family: "${f.id}"; src: url("/builder/preview/fonts/${x.file}"); font-weight: ${x.weight} }`)).join('\n')
       if ($('faces').textContent !== css) $('faces').textContent = css
@@ -712,6 +790,12 @@
   $('undo').onclick = undo
   addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); undo() } })
   addEventListener('keydown', key)
-  fetch('/builder/api').then(r => r.json()).then(d => { data = d; fit(); draw() })
+  fetch('/builder/api').then(r => r.json()).then(async d => {
+    data = d; fit()
+    // Opens where the phone is.
+    const now = await fetch('/builder/preview/stats').then(r => r.json()).then(s => s.look).catch(() => {})
+    if (now?.page) follow(now); else { shuffled = now?.back || ''; draw() }
+    link = (await import('/builder/preview/lib/look.js')).default({ base: '/builder/preview', mine, follow, leads: false, after: () => line })
+  })
 </script>
 </html>

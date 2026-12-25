@@ -18,6 +18,9 @@ projects/skybreak/clips/
 films/*
 !films/hole.mp4
 
+# The background shuffle put on last
+look.json
+
 # Your own pictures and films
 pictures/
 

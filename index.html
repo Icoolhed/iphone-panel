@@ -83,6 +83,17 @@
   let asked = new URLSearchParams(location.hash.slice(1))
   const saved = key => asked.get(key) ?? localStorage[key]
   const remember = (key, value) => { if (!asked.has(key)) localStorage[key] = value }
+  // The same page, skin and background as the builder. shuffled is a background that is on every page for now.
+  let link, shuffled = asked.get('back') || ''
+  const nearest = i => { const n = names.length; return page + ((i - page + n + Math.floor(n / 2)) % n) - Math.floor(n / 2) }
+  function follow(l) {
+    if (drag || !built.length) return
+    if (l.back !== shuffled) { shuffled = l.back; warm() }
+    const s = skins.indexOf(l.skin), p = names.indexOf(l.page)
+    if (s >= 0 && s !== skin) { wear(s, true); remember('skin', l.skin) }
+    if (p >= 0 && p !== page) { turn(nearest(p)); remember('page', l.page) }
+  }
+  const linked = async () => link ||= (await import(base + '/lib/look.js')).default({ base, follow, changed: () => load(true), mine: () => built.length && { page: names[page], skin: skins[skin], back: shuffled } })
   let told = Number(localStorage.told) || 0, showing, announcing = true, words = w => w
   // A new project, or one that gets done, takes over the screen for a few seconds.
   async function news(event) {
@@ -94,7 +105,7 @@
       const label = event.kind === 'new' ? words('New project') : `${words('Done')} · ${event.minutes} min`
       const shown = (await import(base + '/lib/announce.js')).default({ name: event.title, label })
       const i = names.indexOf(event.page)
-      if (event.kind === 'new' && i >= 0) { turn(i); remember('page', event.page) }
+      if (event.kind === 'new' && i >= 0) { turn(i); remember('page', event.page); link?.tell() }
       await shown
     } finally { showing = false }
   }
@@ -143,7 +154,8 @@
   }
   // The page stays where it is and its colors glide over to the new ones.
   function change(step) {
-    place(); wear(skin + step, true); remember('skin', skins[skin]); where('y')
+    place(); wear(skin + step, true); remember('skin', skins[skin]); where('y'); link?.tell()
+    if (trial) dispatchEvent(new CustomEvent('worn', { detail: skins[skin] }))
   }
   // Only the page you see is drawn. Its neighbours wake up when a swipe starts.
   let awake = 0, sleep
@@ -250,15 +262,15 @@
       next.push(had?.key === key ? had : await build(p, widgets, key, ctx))
     }
     const change = () => {
-      const root = document.documentElement, track = $('track'), here = trial ? asked.get('page') : built[page]?.file ?? saved('page')
+      const root = document.documentElement, track = $('track'), here = trial ? asked.get('page') : built[page]?.file ?? (stats?.look?.page || saved('page'))
       const set = (name, value) => value ? root.style.setProperty(name, value) : root.style.removeProperty(name)
       for (const b of built) if (!next.includes(b)) { b.end.abort(); b.root.remove() }
       next.forEach((b, i) => { if (track.children[i] !== b.root) track.insertBefore(b.root, track.children[i] || null) })
       laps = 0; at = 0; built = next; warm(); names = built.map(b => b.file); $('dots').replaceChildren()
       root.lang = language.locale; words = ctx.t; announcing = settings.announce !== 'off'; night = settings.night; restAfter = settings.rest === 'off' ? 0 : Number(settings.rest) || 10; dusk()
       faceOf = id => id && fonts.find(f => f.id === id)?.css; plain = { text, numbers }; set('--big', settings.weight)
-      panelField = settings.field; films = config.films || []; starts = settings.start !== 'off'
-      const worn = trial ? asked.get('skin') : skins[skin] ?? saved('skin'), was = skin
+      panelField = settings.field; films = config.films || []; starts = settings.start || ''
+      const worn = trial ? asked.get('skin') : skins[skin] ?? (stats?.look?.skin || saved('skin')), was = skin
       skins = config.skins.map(s => s.file); sheets = config.skins.map(s => s.css); wear(skins.includes(worn) ? skins.indexOf(worn) : Math.min(was, skins.length - 1)) // A skin that got a new name keeps its place.
       track.classList.add('drag') // Straight to the page, without sliding past the others.
       // A page the builder has just made may not be here yet. The builder must not be led away from it.
@@ -289,6 +301,7 @@
       const fresh = !trial && (String(stats.started) !== localStorage.started || !sessionStorage.open)
       if (fresh) { localStorage.started = stats.started; sessionStorage.open = 1; document.body.classList.add('starting') }
       if (version !== stats.version && !drag) { await apply(await (await fetch(base + '/config')).json()); version = stats.version }
+      if (!trial) (await linked()).heard(stats.look)
       for (const b of built) try { b.update(stats) } catch (e) { console.error(b.file, e) }
       if (fresh) begin()
       rest()
@@ -299,15 +312,18 @@
     asking = false; next = setTimeout(load, again ? 0 : 1000); again = false
   }
   // The computer or the panel has started: the page comes out of the start animation, the same page and skin as last time.
-  let starts = true, beginning
-  async function begin() {
+  let starts = '', beginning
+  async function begin(show) {
     if (beginning) return
     const body = document.body.classList; beginning = true; body.add('starting'); touched = performance.now()
     try {
-      if (!starts || still.matches || document.hidden) return
-      const [{ default: start }] = await Promise.all([import(base + '/lib/start.js'), document.fonts.ready, new Promise(r => setTimeout(r, 450))])
-      const css = getComputedStyle($('view')), own = built[page]?.colors || {}, now = new Date()
-      const { shown, over } = start({ text: now.toTimeString().slice(0, 5), font: css.getPropertyValue('--numbers') || css.getPropertyValue('--font'), weight: css.getPropertyValue('--big').trim() || 600,
+      if ((starts === 'off' && !show) || still.matches || document.hidden) return
+      const [{ default: start, STYLES, suits }] = await Promise.all([import(base + '/lib/start.js'), document.fonts.ready, new Promise(r => setTimeout(r, 450))])
+      const css = getComputedStyle($('view')), here = built[page], own = here?.colors || {}, now = new Date()
+      const kinds = Object.keys(STYLES), others = kinds.filter(k => k !== localStorage.start), matches = starts === 'page'
+      const style = matches ? suits(here?.paint ? '' : !here?.project && shuffled || here?.field || (here?.project ? '' : skinField) || panelField) : kinds.includes(starts) ? starts : others[Math.floor(Math.random() * others.length)]
+      localStorage.start = style
+      const { shown, over } = start({ style, picture: matches && $('back').lastElementChild, text: now.toTimeString().slice(0, 5), font: css.getPropertyValue('--numbers') || css.getPropertyValue('--font'), weight: css.getPropertyValue('--big').trim() || 600,
         line: own.line || css.getPropertyValue('--line'), color: own.text || css.getPropertyValue('--figure') || css.getPropertyValue('--text'), root: built[page]?.root })
       await shown; body.add('arrive'); body.remove('starting'); await over
     } catch (e) { console.error('start', e) } finally { body.remove('starting'); beginning = false; setTimeout(() => body.remove('arrive'), 1200) }
@@ -317,7 +333,8 @@
     asked = new URLSearchParams(location.hash.slice(1))
     const s = skins.indexOf(asked.get('skin')), p = names.indexOf(asked.get('page'))
     if (s >= 0 && s !== skin) wear(s, true)
-    if (p >= 0 && p !== page) turn(p)
+    if (p >= 0 && p !== page) turn(nearest(p))
+    if (shuffled !== (asked.get('back') || '')) { shuffled = asked.get('back') || ''; warm() }
   })
 
   // Everything that moves is drawn from here, so nothing runs for a page out of view.
@@ -330,6 +347,7 @@
     if (document.hidden || document.body.classList.contains('off') || resting) return
     for (const b of built) if (b.on) for (const l of b.loops) if (now - l.last >= l.gap - 5) { l.last = now; l.draw(now) }
     let own = built[page]?.paint ? '' : built[page]?.field || (built[page]?.project ? '' : skinField) || panelField
+    if (shuffled && built[page] && !built[page].project) own = shuffled
     own = known(own)
     if (own === 'cover' && !stats?.media?.art) own = '' // Nothing plays, so there is no cover.
     const here = built[page], paint = here?.paint, bare = here?.project && !here.field && !paint, next = paint ? paint.shader : MODES[own || 'waves'] ?? -1
@@ -355,7 +373,7 @@
   // The backgrounds the pages use are made one at a time, while nothing moves.
   function warm() {
     for (const b of built) if (b.paint) made.set(b.paint.shader, b.paint)
-    const wanted = [...new Set([...built.map(b => b.paint?.shader ?? MODES[known(b.field)]), MODES[known(skinField || panelField) || 'waves']].filter(m => typeof m === 'string' || m >= 0))].filter(m => !warm.done.has(m))
+    const wanted = [...new Set([...built.map(b => b.paint?.shader ?? MODES[known(b.field)]), MODES[known(skinField || panelField) || 'waves'], MODES[known(shuffled)]].filter(m => typeof m === 'string' || m >= 0))].filter(m => !warm.done.has(m))
     if (!light || !wanted.length) return
     if (!drag && !awake) { warm.done.add(wanted[0]); light.prepare(wanted[0], made.get(wanted[0])) }
     setTimeout(warm, 250)
@@ -464,7 +482,7 @@
     const size = axis === 'x' ? innerWidth : innerHeight
     const far = Math.abs(speed) > .3 ? Math.sign(speed) === Math.sign(last.d) : Math.abs(last.d) > size * (axis === 'x' ? .4 : .25)
     const step = e.type === 'pointerup' && far ? -Math.sign(last.d) : 0
-    if (axis === 'x') { turn(names.length > 1 ? page + step : page); remember('page', names[page]); where('x') }
+    if (axis === 'x') { turn(names.length > 1 ? page + step : page); remember('page', names[page]); where('x'); link?.tell() }
     else if (step && skins.length) change(step)
     else place()
   }
