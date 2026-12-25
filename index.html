@@ -23,6 +23,8 @@
   :root { --safe-top: env(safe-area-inset-top); --safe-right: env(safe-area-inset-right); --safe-bottom: env(safe-area-inset-bottom); --safe-left: env(safe-area-inset-left); }
   /* The preview has the margins of an iPhone on its side, and a font as wide as the iPhone's. */
   .preview { --safe-right: 47px; --safe-left: 47px; --safe-bottom: 21px; }
+  /* A project's page may have its own ground. The screen still goes black when it rests. */
+  body { transition: background-color .35s; } body:not(.night) { background-color: var(--ground, var(--bg, #000)); } body.off, body.rest { background-color: #000; }
   #field { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; transition: opacity .26s; }
   /* A picture or film behind the pages. It is dimmed so that you can read what is on it. */
   #back { position: fixed; inset: 0; overflow: hidden; }
@@ -40,7 +42,8 @@
   .off #view { opacity: 0; pointer-events: none; }
   #track { height: 100%; display: flex; will-change: transform; transition: transform .5s cubic-bezier(.22, 1, .36, 1); }
   #track.drag { transition: none; }
-  .page { flex: 0 0 100%; height: 100%; text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 5px var(--bg); }
+  .page[data-project] { overflow: hidden; }
+  .page { position: relative; flex: 0 0 100%; height: 100%; text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 5px var(--bg); }
   /* While nobody is here the screen rests, black but for a dim clock that moves. */
   .rest #view, .rest #field, .rest #back { opacity: 0; }
   #rest { position: fixed; inset: 0; z-index: 5; display: none; } .rest #rest { display: block; } #rest time { position: absolute; font: 500 34px/1 var(--font); font-variant-numeric: tabular-nums; color: #4a4a4a; transition: opacity 1.5s; }
@@ -110,7 +113,7 @@
   function turn(i) {
     near(); const n = names.length || 1
     laps += Math.floor(i / n); page = (i % n + n) % n; see()
-    place()
+    place(); const ground = built[page]?.colors?.bg; if (ground) document.body.style.setProperty('--ground', ground); else document.body.style.removeProperty('--ground')
     if (!lost) dispatchEvent(new CustomEvent('turned', { detail: names[page] }))
   }
   let settled, lost
@@ -159,21 +162,52 @@
     }))
     return f?.css
   }
+  // What only a project's page may do: choose its own background and colors, and place widgets where it likes.
+  function free(b, tools) {
+    const own = tools.of(b.project), LOOKS = ['at', 'look', 'color', 'align', 'sep', 'move', 'font', 'digits']
+    b.more = []
+    return { ...own,
+      // One of the panel's backgrounds by name, or { shader, live, dots, smooth } to paint one.
+      background(x) { b.field = typeof x === 'string' ? x : ''; b.paint = x?.shader ? x : null; warm() },
+      colors(c) {
+        b.colors = c; b.sheet?.remove(); b.sheet = document.head.appendChild(document.createElement('style'))
+        b.end.signal.addEventListener('abort', () => b.sheet.remove())
+        b.sheet.textContent = `body:not(.night) .page[data-project="${b.project}"] { ${Object.entries(c).map(([k, v]) => `--${k}: ${v};`).join(' ')} color: var(--text); }`
+      },
+      // Each one is { name } of a widget that exists, or { show } for a figure, with at: [column, row, width, height] on 12 x 6 in the element.
+      async widgets(to, list) {
+        const layout = {}, chosen = []
+        list.forEach((x, i) => {
+          const w = Object.fromEntries(Object.entries(x).filter(([k]) => !LOOKS.includes(k))), have = x.name && (allWidgets.find(a => a.name === `${b.project}.${x.name}`) || allWidgets.find(a => a.name === x.name))
+          if (x.name && !have) return console.error(`${b.file}: there is no widget named ${x.name}`)
+          const one = { ...have, ...w, name: have?.name || `figure-${i}` }
+          chosen.push(one); layout[one.name] = Object.fromEntries(LOOKS.filter(k => x[k] !== undefined).map(k => [k, x[k]])); layout[one.name].at ||= [0, 0, 12, 6]
+        })
+        const update = (await import(`${base}/lib/buttons.js?${app}`)).default(to, { widgets: chosen, layout }, { ...tools, light() {} })
+        to.querySelector('main').style.padding = 0
+        b.more.push(update); if (stats) update(stats)
+      } }
+  }
+  let allWidgets = []
   async function build(p, widgets, key, ctx) {
     const root = document.createElement('div'), end = new AbortController()
     const b = { file: p.file, field: p.field, project: p.project, key, root, end, seen: [], loops: [], update() {} }
-    root.className = 'page'
+    root.className = 'page'; if (p.project) root.dataset.project = p.project
+    // What pages and widgets get to work with.
+    const tools = { ...ctx, signal: end.signal,
+      picture: id => `${base}/picture/${encodeURIComponent(id)}`,
+      seen: f => b.seen.push(f), // Told when the page comes into view and leaves it.
+      loop: (draw, fps = 30) => b.loops.push({ draw, gap: 1000 / fps, last: 0 }), // Runs only while the page is in view.
+      every: (f, ms) => { const id = setInterval(f, ms); end.signal.addEventListener('abort', () => clearInterval(id)) },
+      refit: f => addEventListener('refit', f, { signal: end.signal }),
+      sound: () => { b.hears = true; return bands }, base,
+      tint: color => { b.tint = color }, light: level => { b.level = level },
+      // The same, with a project's own files and buttons.
+      of: name => ({ ...tools, file: f => `${base}/project/${name}/${f.split('/').map(encodeURIComponent).join('/')}`, press: id => fetch(`${base}/widget/${name}.${encodeURIComponent(id)}`, { method: 'POST' }).catch(() => {}) }) }
     const url = p.project ? `${base}/project/${p.project}` : p.widgets ? `${base}/lib/buttons.js` : `${base}/pages/${encodeURIComponent(p.file)}`
     try {
-      const update = (await import(`${url}?${p.v || app}`)).default(root, { ...p, widgets }, { ...ctx, signal: end.signal,
-        picture: id => `${base}/picture/${encodeURIComponent(id)}`,
-        seen: f => b.seen.push(f), // Told when the page comes into view and leaves it.
-        loop: (draw, fps = 30) => b.loops.push({ draw, gap: 1000 / fps, last: 0 }), // Runs only while the page is in view.
-        every: (f, ms) => { const id = setInterval(f, ms); end.signal.addEventListener('abort', () => clearInterval(id)) },
-        refit: f => addEventListener('refit', f, { signal: end.signal }),
-        sound: () => { b.hears = true; return bands }, base,
-        tint: color => { b.tint = color }, light: level => { b.level = level } })
-      b.update = p.project ? s => s.projects?.[p.project] && update?.(s.projects[p.project], s) : s => update?.(s)
+      const update = (await import(`${url}?${p.v || app}`)).default(root, { ...p, widgets }, p.project ? free(b, tools) : tools)
+      b.update = p.project ? s => { for (const f of b.more) f(s); if (s.projects?.[p.project]) update?.(s.projects[p.project], s) } : s => update?.(s)
       if (stats) b.update(stats)
     } catch (e) { root.textContent = p.file + ': ' + e.message }
     return b
@@ -186,7 +220,7 @@
   }
   async function apply(config) {
     if (app && app !== config.app) return location.reload()
-    app = config.app
+    app = config.app; allWidgets = config.widgets
     // Known words are translated, names you have written yourself are shown as they are.
     const { language, settings, fonts } = config, ctx = { font: id => fonts.find(f => f.id === id)?.css, t: word => language.words[word] || word, locale: language.locale, fit, soon, wake, claim }
     const [text, numbers] = await Promise.all([settings.font, settings.numbers].map(id => font(fonts.find(f => f.id === id))))
@@ -194,7 +228,7 @@
     if (trial) await font({ id: 'inter', faces: config.inter })
     const next = []
     for (const p of config.pages) {
-      const widgets = p.widgets?.map(n => config.widgets.find(w => w.name === n)).filter(Boolean), key = JSON.stringify([p, widgets, language])
+      const widgets = p.widgets?.map(n => config.widgets.find(w => w.name === n)).filter(Boolean), key = JSON.stringify([p, widgets || config.widgets.filter(w => w.project === p.project), language])
       const had = built.find(b => b.file === p.file)
       next.push(had?.key === key ? had : await build(p, widgets, key, ctx))
     }
@@ -261,32 +295,34 @@
     requestAnimationFrame(frame)
     if (document.hidden || document.body.classList.contains('off') || resting) return
     for (const b of built) if (b.on) for (const l of b.loops) if (now - l.last >= l.gap - 5) { l.last = now; l.draw(now) }
-    let own = built[page]?.field || panelField
+    let own = built[page]?.paint ? '' : built[page]?.field || panelField
     if (own === 'cover' && !stats?.media?.art) own = '' // Nothing plays, so there is no cover.
-    const next = MODES[own || 'waves'] ?? -1
+    const here = built[page], paint = here?.paint, bare = here?.project && !here.field && !paint, next = paint ? paint.shader : MODES[own || 'waves'] ?? -1
     // One background fades out before another fades in.
     if (next !== mode && now >= swapAt) { if (swapAt && fading) { mode = next; fading = false } else if (mode < 0) mode = next; else { fading = true; swapAt = now + 260 } } else if (next === mode) fading = false
-    const away = mode < 0 || fading || !light || (built[page]?.project && !awake)
-    $('field').classList.toggle('away', !!away); backdrop(own); listen(next === 16)
+    const away = mode < 0 || fading || !light || (bare && !awake)
+    $('field').classList.toggle('away', !!away); backdrop(bare ? '' : own); listen(next === 16)
     if (mode < 0 || !light || (away && !fading) || now - drawn < (awake || now - touched < 1500 ? 14 : 36)) return
     drawn = now
-    const style = getComputedStyle($('view')), key = [document.body.className, skin, built[page]?.tint, style.getPropertyValue('--line'), style.getPropertyValue('--field')].join()
+    const style = getComputedStyle($('view')), key = [document.body.className, skin, here?.tint, JSON.stringify(here?.colors), style.getPropertyValue('--line'), style.getPropertyValue('--field')].join()
     if (key !== colorOf) {
-      colorOf = key; back = rgb(style.getPropertyValue('--bg') || '#000')
-      wanted = rgb(!document.body.classList.contains('night') && built[page]?.tint || style.getPropertyValue('--field') || style.getPropertyValue('--line'))
+      colorOf = key; const mine = !document.body.classList.contains('night') && here?.colors || {}; back = rgb(mine.bg || style.getPropertyValue('--bg') || '#000')
+      wanted = rgb(!document.body.classList.contains('night') && here?.tint || mine.field || mine.line || style.getPropertyValue('--field') || style.getPropertyValue('--line'))
       color ||= wanted
     }
     color = color.map((c, i) => c + (wanted[i] - c) * (now - lively < 1200 ? .16 : .06))
     energy += (Math.max(stats?.cpu || 0, stats?.gpu?.load || 0) / 100 - energy) * .03; pull += (at - pull) * .16
     level += ((built[page]?.level ?? 1) * (1 - .45 * Math.max(...color.map((c, i) => c * [.3, .59, .11][i]))) - level) * .08
-    light.draw(still.matches ? 20000 : now, { energy, pull, sway: pull - at, level, mode, color, bg: back, bands })
+    light.draw(still.matches ? 20000 : now, { energy, pull, sway: pull - at, level, mode, color, bg: back, bands, paint: typeof mode === 'string' ? made.get(mode) : null, night: document.body.classList.contains('night') })
   }
+  const made = new Map()
   let light, touched = -9999, mode = -1, fading = false, swapAt = 0
   // The backgrounds the pages use are made one at a time, while nothing moves.
   function warm() {
-    const wanted = [...new Set([...built.map(b => b.field), panelField || 'waves'].map(f => MODES[f]).filter(m => m >= 0))].filter(m => !warm.done.has(m))
+    for (const b of built) if (b.paint) made.set(b.paint.shader, b.paint)
+    const wanted = [...new Set([...built.map(b => b.paint?.shader ?? MODES[b.field]), MODES[panelField || 'waves']].filter(m => typeof m === 'string' || m >= 0))].filter(m => !warm.done.has(m))
     if (!light || !wanted.length) return
-    if (!drag && !awake) { warm.done.add(wanted[0]); light.prepare(wanted[0]) }
+    if (!drag && !awake) { warm.done.add(wanted[0]); light.prepare(wanted[0], made.get(wanted[0])) }
     setTimeout(warm, 250)
   }
   warm.done = new Set()
@@ -294,7 +330,7 @@
   let shown
   function backdrop(field) {
     const time = Math.floor(Date.now() / 1200000), art = stats?.media?.art
-    const url = built[page]?.project || !field ? '' : /^(earth|sun)$/.test(field) ? `${base}/space/${field}?${time}` : field === 'cover' ? art && `${base}/art?${art}` : field.startsWith('own:') ? `${base}/own/${encodeURIComponent(field.slice(4))}` : ''
+    const url = !field ? '' : /^(earth|sun)$/.test(field) ? `${base}/space/${field}?${time}` : field === 'cover' ? art && `${base}/art?${art}` : field.startsWith('own:') ? `${base}/own/${encodeURIComponent(field.slice(4))}` : ''
     if (url === shown) return
     shown = url
     const old = [...$('back').children], gone = () => { for (const e of old) { e.className = e.className.replace('on', ''); setTimeout(() => e.remove(), 1300) } }

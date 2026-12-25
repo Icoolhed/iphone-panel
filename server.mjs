@@ -134,7 +134,7 @@ setInterval(async () => {
 // Disks and the weather are only read for the widgets that show them.
 const used = show => list('widgets', '.json').map(f => json('widgets/' + f, {})).filter(w => w.show === show && w.with).map(w => String(w.with))
 // Only widgets that are on a page are worth asking the internet for.
-const shown = () => { const names = new Set(list('pages', '.json').flatMap(f => json('pages/' + f, {}).widgets || [])); return list('widgets', '.json').filter(f => names.has(f.slice(0, -5))).map(f => json('widgets/' + f, {})) }
+const shown = () => { const names = new Set([...list('pages', '.json').flatMap(f => json('pages/' + f, {}).widgets || []), ...projects.pages().flatMap(p => p.uses)]); return list('widgets', '.json').filter(f => names.has(f.slice(0, -5))).map(f => json('widgets/' + f, {})) }
 const SKY = /^(weather|feels|rain|wind|air|forecast|days|sun)$/
 // A weather widget without a place of its own follows the first one that has a place.
 function places() {
@@ -224,7 +224,7 @@ async function space(name) {
 const LIB = ['buttons.js', 'announce.js', 'field.js']
 function config(preview) {
   const settings = { language: 'en', font: '', numbers: '', weight: '', night: '', announce: '', field: '', rest: '', ...json('settings.json', {}) }
-  const inUse = new Set(list('pages', '.json').flatMap(f => Object.values(json('pages/' + f, {}).layout || {}).map(w => w.font)))
+  const inUse = new Set([...list('pages', '.json').flatMap(f => Object.values(json('pages/' + f, {}).layout || {}).map(w => w.font)), ...projects.pages(true).flatMap(p => p.fonts)])
   const known = list('languages', '.json').includes(settings.language + '.json')
   return {
     // A change to the panel itself is the only thing that loads it again.
@@ -235,7 +235,7 @@ function config(preview) {
     pages: arranged(dir, projects, preview).map(file => file.project ? file : file.endsWith('.js') ? { file, title: file.replace(/^\d+-|\.js$/g, ''), v: sum(read('pages', file)) }
       : { title: 'Broken: ' + file, widgets: [], ...json('pages/' + file, {}), file }),
     skins: list('skins', '.css').map(file => ({ file, css: read('skins', file) })),
-    widgets: list('widgets', '.json').map(f => ({ label: 'Error in ' + f, ...json('widgets/' + f), name: f.slice(0, -5) })),
+    widgets: [...list('widgets', '.json').map(f => ({ label: 'Error in ' + f, ...json('widgets/' + f), name: f.slice(0, -5) })), ...projects.widgets()],
   }
 }
 // Kept for a moment, because the phone asks often right after a press.
@@ -248,7 +248,7 @@ function version(preview) {
 
 // A widget is a JSON file. The phone only sends its name, so it can only run what is on disk.
 function press(name) {
-  const file = list('widgets', '.json').find(f => encodeURIComponent(f.slice(0, -5)) === name), w = file && json('widgets/' + file)
+  const file = list('widgets', '.json').find(f => encodeURIComponent(f.slice(0, -5)) === name), w = file ? json('widgets/' + file) : projects.widgets().find(w => encodeURIComponent(w.name) === name)
   const line = !w ? '' : w.do ? w.do : w.key ? 'key ' + w.key : w.open ? 'open ' + w.open : ''
   if (line) act(String(line).replace(/[\r\n]/g, ''))
   return !!line
@@ -258,8 +258,8 @@ const commands = new Set(['play', 'next', 'prev', 'volup', 'voldown', 'mute'])
 const send = (res, code, type, body) => { res.writeHead(code, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'SAMEORIGIN' }); res.end(body) }
 
 // Pictures, films and fonts. The iPhone only plays a film that can be sent in parts.
-const TYPES = { '.mp4': 'video/mp4', '.webm': 'video/webm', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.woff2': 'font/woff2' }
-function media(req, res, file) {
+const TYPES = { '.mp4': 'video/mp4', '.webm': 'video/webm', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.woff2': 'font/woff2', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.glsl': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.wasm': 'application/wasm' }
+function media(req, res, file, fresh) {
   const size = fs.statSync(file).size, part = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '')
   let start = 0, end = size - 1
   if (part && (part[1] || part[2])) {
@@ -267,17 +267,22 @@ function media(req, res, file) {
     if (start > end) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end() }
   }
   res.writeHead(part ? 206 : 200, { 'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Content-Length': end - start + 1,
-    'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=604800', ...part && { 'Content-Range': `bytes ${start}-${end}/${size}` } })
+    'Accept-Ranges': 'bytes', 'Cache-Control': fresh ? 'no-cache' : 'private, max-age=604800', ...part && { 'Content-Range': `bytes ${start}-${end}/${size}` } })
   const stream = fs.createReadStream(file, { start, end })
   stream.on('error', () => res.destroy()); res.on('close', () => stream.destroy()); stream.pipe(res)
 }
 
 // The panel itself, for the phone and for the builder's preview. A preview presses nothing.
-function panel(req, res, preview, what, arg, to) {
+function panel(req, res, preview, what, arg, to, ...more) {
   if (req.method === 'GET') {
     if (!what) return send(res, 200, 'text/html', read('index.html'))
     if (what === 'stats') { lastSeen = Date.now(); return send(res, 200, 'application/json', JSON.stringify({ ...state, version: version(preview) })) }
     if (what === 'art') return send(res, 200, 'image/jpeg', art)
+    // A project's own files. They may change at any time, so the phone asks for them each time.
+    if (what === 'project' && to) {
+      let file; try { file = projects.file(arg, [to, ...more].map(decodeURIComponent)) } catch {}
+      return file ? media(req, res, file, true) : send(res, 404, 'text/plain', 'Not found')
+    }
     const code = what === 'project' && projects.code(arg)
     if (code) return send(res, 200, 'text/javascript', code)
     const picture = what === 'picture' && projects.picture(decodeURIComponent(arg || ''))

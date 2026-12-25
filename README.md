@@ -77,6 +77,13 @@ A page is a folder in `projects/`:
 - `page.js`: a module like `projects/skybreak/page.js`. Its update function gets the project's data as the first argument.
 - `data.json`: anything the page shows. `steps` is a list of `{ "text", "state", "note" }` with `done`, `now` or `left`, and `pictures` is `{ "id": { "file", "text" } }`, where a file can also be an mp4. `data.mjs` can be used instead, to read figures the project already keeps.
 
+A project can do more than fill in a page:
+
+- **Its own files**: anything in its folder, such as pictures, fonts, 3D models or code, through `ctx.file('name')`.
+- **Its own background**: one of the panel's by name, or a shader of its own with `ctx.background({ shader })`.
+- **Its own colors**: `ctx.colors({ bg, text, line })`, for its page only.
+- **Its own widgets**: `widgets/<name>.json`, and `widgets/<name>.js` if it draws itself. They get a group with the project's name in the builder and can be put on any page.
+
 `projects.mjs` adds `working`, `since`, `helpers` and, if the data has none, the steps of the session's plan. It reads the files Claude Code keeps in `~/.claude`, which are not a public format, so an update can break that part. `projects/skybreak/` is an example. It cuts short clips from the films on Skybreak's status page with ffmpeg and keeps them in `clips/`. The other project folders and the clips are not in git.
 
 ## Stand

@@ -67,7 +67,8 @@ export function builder(dir, projects, restart) {
       write('.', 'saved.json', all.map(s => ({ name: String(s.name), widget: only(s.widget, WIDGET), place: only(s.place, ['at', 'look', 'color', 'align', 'sep', 'move', 'font', 'digits']) })))
     },
     page(name, p) {
-      const widgets = p.widgets.map(safe), page = { title: String(p.title), widgets }
+      // A widget from a project has the project's name in front.
+      const widgets = p.widgets.map(w => (String(w).split('.', 3).map(safe).length < 3 ? w : safe(w))), page = { title: String(p.title), widgets }
       if (p.field) page.field = String(p.field)
       if (p.layout) page.layout = Object.fromEntries(widgets.filter(w => p.layout[w]).map(w => {
         const { at, look, color, align, sep, move, font, digits } = p.layout[w]
@@ -152,7 +153,7 @@ export function builder(dir, projects, restart) {
     settings: json('settings.json'), saved: saved(), fonts: fonts(dir),
     languages: list('languages', '.json').map(f => ({ ...json('languages', f), code: f.slice(0, -5) })),
     pages: arranged(dir, projects).map(file => file.project ? { file: file.file, title: file.title, project: file.project } : file.endsWith('.js') ? { file, title: file.replace(/^\d+-|\.js$/g, '') } : { ...json('pages', file), file }),
-    widgets: list('widgets', '.json').map(f => ({ ...json('widgets', f), name: f.slice(0, -5) })),
+    widgets: [...list('widgets', '.json').map(f => ({ ...json('widgets', f), name: f.slice(0, -5) })), ...projects.widgets()],
     skins: list('skins', '.css').map(f => ({ name: f.slice(0, -4), css: read('skins', f) })),
     icons: json('icons.json'),
   })

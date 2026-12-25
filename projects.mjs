@@ -1,4 +1,5 @@
 // Pages made for one project each. projects/<name>/ has meta.json, page.js and data.json or data.mjs.
+// A project may also have its own files (pictures, fonts, code) and widgets/, which can be put on any page.
 // The session that works on it is followed too: is it working, and the steps of its plan. Nothing else is read from its log.
 import fs from 'node:fs'
 import os from 'node:os'
@@ -7,6 +8,7 @@ import { pathToFileURL } from 'node:url'
 import { createHash } from 'node:crypto'
 
 const claude = path.join(os.homedir(), '.claude')
+const FILE = /\.(js|css|json|glsl|svg|jpe?g|png|webp|gif|mp4|webm|woff2?|ttf|otf|glb|gltf|bin|wasm|txt)$/i
 const PICTURE = /\.(jpe?g|png|webp|gif|mp4|webm)$/i, DAY = 864e5
 const json = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) } catch { return null } }
 const files = (folder, ext) => { try { return fs.readdirSync(folder).filter(f => f.endsWith(ext)) } catch { return [] } }
@@ -58,6 +60,19 @@ export function projects(dir) {
   const sessions = () => files(path.join(claude, 'sessions'), '.json').map(f => json(path.join(claude, 'sessions', f))).filter(s => s?.sessionId && alive(s.pid))
   const own = (m, all) => all.filter(s => s.sessionId === m.session || (m.match && new RegExp(m.match, 'i').test(s.name || ''))).sort((a, b) => b.updatedAt - a.updatedAt)[0]
 
+  // The page is made again when its code changes. data.json is read all the time and needs none of that.
+  function code(folder, deep = 0) {
+    let out = ''
+    for (const f of fs.readdirSync(folder, { withFileTypes: true })) {
+      const file = path.join(folder, f.name)
+      if (f.isDirectory()) { if (deep < 3 && !/^(widgets|clips|node_modules|\..*)$/.test(f.name)) out += code(file, deep + 1) }
+      else if (/\.(js|css|glsl)$/i.test(f.name)) { const s = fs.statSync(file); out += `${f.name}:${s.size}:${s.mtimeMs};` }
+    }
+    return out
+  }
+  const sum = x => createHash('sha1').update(x).digest('hex').slice(0, 10)
+  const NAME = /^[a-z0-9][a-z0-9-]*$/i
+
   // data.mjs is for a project that already keeps its figures somewhere. The others write data.json.
   async function data(name) {
     const code = at(name, 'data.mjs')
@@ -74,9 +89,22 @@ export function projects(dir) {
     pages(every) {
       const all = sessions()
       return metas().filter(m => every || m.show === 'always' || (m.show !== 'never' && (Date.now() - changed(m.name) < 3 * DAY || own(m, all)?.status === 'busy')))
-        .map(m => ({ file: 'project:' + m.name, title: text(m.title || m.name, 60), project: m.name, v: createHash('sha1').update(fs.readFileSync(at(m.name, 'page.js'))).digest('hex').slice(0, 10) }))
+        .map(m => ({ file: 'project:' + m.name, title: text(m.title || m.name, 60), project: m.name, fonts: [m.fonts || []].flat(), uses: [m.uses || []].flat(), v: sum(code(at(m.name))) }))
     },
     code: name => metas().some(m => m.name === name) ? fs.readFileSync(at(name, 'page.js'), 'utf8') : null,
+    // Any file in the project's own folder, and nothing outside it.
+    file(name, parts) {
+      if (!metas().some(m => m.name === name) || !FILE.test(parts.at(-1) || '')) return null
+      try {
+        const home = fs.realpathSync(at(name)), file = fs.realpathSync(path.join(home, ...parts))
+        return file.startsWith(home + path.sep) && fs.statSync(file).isFile() ? file : null
+      } catch { return null }
+    },
+    // A widget from a project is like any other. With a .js file of the same name it draws itself.
+    widgets: () => metas().filter(m => NAME.test(m.name)).flatMap(m => files(at(m.name, 'widgets'), '.json').map(f => f.slice(0, -5)).filter(id => NAME.test(id)).map(id => {
+      const own = at(m.name, 'widgets', id + '.js')
+      return { label: id, ...json(at(m.name, 'widgets', id + '.json')), ...fs.existsSync(own) && { show: 'own', id, v: sum(fs.readFileSync(own)) }, name: `${m.name}.${id}`, project: m.name }
+    })),
     async read() {
       const now = Date.now(), all = sessions(), out = {}, found = {}
       for (const { project: name, title } of this.pages(true)) {
