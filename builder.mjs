@@ -7,11 +7,15 @@ const LOCAL = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
 // The Host check stops other sites from reaching the builder through a name that points here.
 export const local = req => LOCAL.has(req.socket.remoteAddress) && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '')
 
-// The iPhone's own fonts, and any font file put in fonts/.
+// The iPhone's own fonts, the free ones in fonts/library, and any font file put in fonts/.
 export function fonts(dir) {
   const files = fs.readdirSync(path.join(dir, 'fonts')).filter(f => FONT.test(f)).sort()
-  return [...JSON.parse(fs.readFileSync(path.join(dir, 'fonts', 'built-in.json'), 'utf8')),
-    ...files.map(f => ({ id: f, name: f.replace(/\.\w+$/, ''), css: `"${f}", sans-serif`, file: true }))]
+  const read = f => JSON.parse(fs.readFileSync(path.join(dir, 'fonts', f), 'utf8'))
+  // A font with one thickness is used for all of them, so the browser does not make a false bold.
+  return [...files.map(f => ({ id: f, name: f.replace(/\.\w+$/, ''), group: 'Yours', css: `"${f}", sans-serif`, own: true, faces: [{ file: f, path: f, weight: '100 900' }] })),
+    ...read('library.json').map(({ id, name, group, faces }) => ({ id, name, group, css: `"${id}", sans-serif`,
+      faces: faces.map(([weight, file]) => ({ file, path: 'library/' + file, weight: faces.length > 1 ? weight : weight.includes(' ') ? weight : '100 900' })) })),
+    ...read('built-in.json').map(f => ({ ...f, group: 'On the iPhone' }))]
 }
 const FONT = /^[a-z0-9][a-z0-9-]*\.(woff2?|ttf|otf)$/i
 
@@ -31,7 +35,7 @@ export function builder(dir, projects) {
     },
     page(name, p) { write('pages', safe(name) + '.json', { title: String(p.title), widgets: p.widgets.map(safe) }) },
     skin(name, css) { fs.writeFileSync(at('skins', safe(name) + '.css'), String(css)) },
-    settings(_, s) { write('.', 'settings.json', Object.fromEntries(['language', 'font', 'numbers', 'weight', 'night', 'announce'].map(k => [k, String(s[k] ?? '')]))) },
+    settings(_, s) { write('.', 'settings.json', Object.fromEntries(['language', 'font', 'numbers', 'weight', 'night', 'announce', 'field'].map(k => [k, String(s[k] ?? '')]))) },
     language(name, l) {
       Intl.getCanonicalLocales(l.locale) // Throws on a code that does not exist, which would stop the clock.
       write('languages', safe(name) + '.json', { name: String(l.name), locale: l.locale, words: l.words })

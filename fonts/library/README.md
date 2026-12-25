@@ -1,0 +1,114 @@
+# Fonts
+
+Free fonts from [Fontsource](https://fontsource.org), Latin letters only. The copyright of each is written in the font file and on its page there. Licence texts: `OFL.txt` and `APACHE.txt`.
+
+- [Inter](https://fontsource.org/fonts/inter): OFL-1.1
+- [Manrope](https://fontsource.org/fonts/manrope): OFL-1.1
+- [Outfit](https://fontsource.org/fonts/outfit): OFL-1.1
+- [Sora](https://fontsource.org/fonts/sora): OFL-1.1
+- [Space Grotesk](https://fontsource.org/fonts/space-grotesk): OFL-1.1
+- [Plus Jakarta Sans](https://fontsource.org/fonts/plus-jakarta-sans): OFL-1.1
+- [DM Sans](https://fontsource.org/fonts/dm-sans): OFL-1.1
+- [Figtree](https://fontsource.org/fonts/figtree): OFL-1.1
+- [Urbanist](https://fontsource.org/fonts/urbanist): OFL-1.1
+- [Lexend](https://fontsource.org/fonts/lexend): OFL-1.1
+- [Archivo](https://fontsource.org/fonts/archivo): OFL-1.1
+- [Red Hat Display](https://fontsource.org/fonts/red-hat-display): OFL-1.1
+- [Bricolage Grotesque](https://fontsource.org/fonts/bricolage-grotesque): OFL-1.1
+- [Instrument Sans](https://fontsource.org/fonts/instrument-sans): OFL-1.1
+- [Geist](https://fontsource.org/fonts/geist): OFL-1.1
+- [Onest](https://fontsource.org/fonts/onest): OFL-1.1
+- [Albert Sans](https://fontsource.org/fonts/albert-sans): OFL-1.1
+- [Syne](https://fontsource.org/fonts/syne): OFL-1.1
+- [Unbounded](https://fontsource.org/fonts/unbounded): OFL-1.1
+- [Familjen Grotesk](https://fontsource.org/fonts/familjen-grotesk): OFL-1.1
+- [Hanken Grotesk](https://fontsource.org/fonts/hanken-grotesk): OFL-1.1
+- [Schibsted Grotesk](https://fontsource.org/fonts/schibsted-grotesk): OFL-1.1
+- [Oswald](https://fontsource.org/fonts/oswald): OFL-1.1
+- [Bebas Neue](https://fontsource.org/fonts/bebas-neue): OFL-1.1
+- [Anton](https://fontsource.org/fonts/anton): OFL-1.1
+- [Barlow Condensed](https://fontsource.org/fonts/barlow-condensed): OFL-1.1
+- [League Gothic](https://fontsource.org/fonts/league-gothic): OFL-1.1
+- [Saira Condensed](https://fontsource.org/fonts/saira-condensed): OFL-1.1
+- [Big Shoulders Display](https://fontsource.org/fonts/big-shoulders-display): OFL-1.1
+- [Antonio](https://fontsource.org/fonts/antonio): OFL-1.1
+- [Sofia Sans Extra Condensed](https://fontsource.org/fonts/sofia-sans-extra-condensed): OFL-1.1
+- [Archivo Black](https://fontsource.org/fonts/archivo-black): OFL-1.1
+- [Teko](https://fontsource.org/fonts/teko): OFL-1.1
+- [Space Mono](https://fontsource.org/fonts/space-mono): OFL-1.1
+- [JetBrains Mono](https://fontsource.org/fonts/jetbrains-mono): OFL-1.1
+- [IBM Plex Mono](https://fontsource.org/fonts/ibm-plex-mono): OFL-1.1
+- [DM Mono](https://fontsource.org/fonts/dm-mono): OFL-1.1
+- [Martian Mono](https://fontsource.org/fonts/martian-mono): OFL-1.1
+- [Share Tech Mono](https://fontsource.org/fonts/share-tech-mono): OFL-1.1
+- [Major Mono Display](https://fontsource.org/fonts/major-mono-display): OFL-1.1
+- [Geist Mono](https://fontsource.org/fonts/geist-mono): OFL-1.1
+- [Sometype Mono](https://fontsource.org/fonts/sometype-mono): OFL-1.1
+- [Doto](https://fontsource.org/fonts/doto): OFL-1.1
+- [DotGothic16](https://fontsource.org/fonts/dotgothic16): OFL-1.1
+- [Silkscreen](https://fontsource.org/fonts/silkscreen): OFL-1.1
+- [Pixelify Sans](https://fontsource.org/fonts/pixelify-sans): OFL-1.1
+- [Press Start 2P](https://fontsource.org/fonts/press-start-2p): OFL-1.1
+- [VT323](https://fontsource.org/fonts/vt323): OFL-1.1
+- [Tiny5](https://fontsource.org/fonts/tiny5): OFL-1.1
+- [Jersey 10](https://fontsource.org/fonts/jersey-10): OFL-1.1
+- [Micro 5](https://fontsource.org/fonts/micro-5): OFL-1.1
+- [Handjet](https://fontsource.org/fonts/handjet): OFL-1.1
+- [Workbench](https://fontsource.org/fonts/workbench): OFL-1.1
+- [Sixtyfour](https://fontsource.org/fonts/sixtyfour): OFL-1.1
+- [Bitcount](https://fontsource.org/fonts/bitcount): OFL-1.1
+- [Orbitron](https://fontsource.org/fonts/orbitron): OFL-1.1
+- [Michroma](https://fontsource.org/fonts/michroma): OFL-1.1
+- [Audiowide](https://fontsource.org/fonts/audiowide): OFL-1.1
+- [Oxanium](https://fontsource.org/fonts/oxanium): OFL-1.1
+- [Chakra Petch](https://fontsource.org/fonts/chakra-petch): OFL-1.1
+- [Rajdhani](https://fontsource.org/fonts/rajdhani): OFL-1.1
+- [Exo 2](https://fontsource.org/fonts/exo-2): OFL-1.1
+- [Tomorrow](https://fontsource.org/fonts/tomorrow): OFL-1.1
+- [Quantico](https://fontsource.org/fonts/quantico): OFL-1.1
+- [Syncopate](https://fontsource.org/fonts/syncopate): Apache-2.0
+- [Zen Dots](https://fontsource.org/fonts/zen-dots): OFL-1.1
+- [Aldrich](https://fontsource.org/fonts/aldrich): OFL-1.1
+- [Electrolize](https://fontsource.org/fonts/electrolize): OFL-1.1
+- [Megrim](https://fontsource.org/fonts/megrim): OFL-1.1
+- [Iceland](https://fontsource.org/fonts/iceland): OFL-1.1
+- [Turret Road](https://fontsource.org/fonts/turret-road): OFL-1.1
+- [Tektur](https://fontsource.org/fonts/tektur): OFL-1.1
+- [Fraunces](https://fontsource.org/fonts/fraunces): OFL-1.1
+- [Playfair Display](https://fontsource.org/fonts/playfair-display): OFL-1.1
+- [DM Serif Display](https://fontsource.org/fonts/dm-serif-display): OFL-1.1
+- [Instrument Serif](https://fontsource.org/fonts/instrument-serif): OFL-1.1
+- [Bodoni Moda](https://fontsource.org/fonts/bodoni-moda): OFL-1.1
+- [Cormorant](https://fontsource.org/fonts/cormorant): OFL-1.1
+- [Abril Fatface](https://fontsource.org/fonts/abril-fatface): OFL-1.1
+- [Young Serif](https://fontsource.org/fonts/young-serif): OFL-1.1
+- [Gloock](https://fontsource.org/fonts/gloock): OFL-1.1
+- [Limelight](https://fontsource.org/fonts/limelight): OFL-1.1
+- [Monoton](https://fontsource.org/fonts/monoton): OFL-1.1
+- [Bungee](https://fontsource.org/fonts/bungee): OFL-1.1
+- [Rubik Mono One](https://fontsource.org/fonts/rubik-mono-one): OFL-1.1
+- [Rubik Glitch](https://fontsource.org/fonts/rubik-glitch): OFL-1.1
+- [Righteous](https://fontsource.org/fonts/righteous): OFL-1.1
+- [Codystar](https://fontsource.org/fonts/codystar): OFL-1.1
+- [Poiret One](https://fontsource.org/fonts/poiret-one): OFL-1.1
+- [Fascinate Inline](https://fontsource.org/fonts/fascinate-inline): OFL-1.1
+- [Faster One](https://fontsource.org/fonts/faster-one): OFL-1.1
+- [Bangers](https://fontsource.org/fonts/bangers): OFL-1.1
+- [Permanent Marker](https://fontsource.org/fonts/permanent-marker): Apache-2.0
+- [Caveat](https://fontsource.org/fonts/caveat): OFL-1.1
+- [Pacifico](https://fontsource.org/fonts/pacifico): OFL-1.1
+- [Lobster](https://fontsource.org/fonts/lobster): OFL-1.1
+- [Creepster](https://fontsource.org/fonts/creepster): OFL-1.1
+- [Nosifer](https://fontsource.org/fonts/nosifer): OFL-1.1
+- [UnifrakturCook](https://fontsource.org/fonts/unifrakturcook): OFL-1.1
+- [UnifrakturMaguntia](https://fontsource.org/fonts/unifrakturmaguntia): OFL-1.1
+- [Rampart One](https://fontsource.org/fonts/rampart-one): OFL-1.1
+- [Train One](https://fontsource.org/fonts/train-one): OFL-1.1
+- [Nabla](https://fontsource.org/fonts/nabla): OFL-1.1
+- [Kablammo](https://fontsource.org/fonts/kablammo): OFL-1.1
+- [Climate Crisis](https://fontsource.org/fonts/climate-crisis): OFL-1.1
+- [Foldit](https://fontsource.org/fonts/foldit): OFL-1.1
+- [Wallpoet](https://fontsource.org/fonts/wallpoet): OFL-1.1
+- [Stalinist One](https://fontsource.org/fonts/stalinist-one): OFL-1.1
+- [Black Ops One](https://fontsource.org/fonts/black-ops-one): OFL-1.1
+- [Russo One](https://fontsource.org/fonts/russo-one): OFL-1.1

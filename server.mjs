@@ -93,20 +93,24 @@ const at = (...p) => path.join(dir, ...p)
 const read = (...p) => fs.readFileSync(at(...p), 'utf8').replace(/^\uFEFF/, '')
 const list = (folder, ...ext) => fs.readdirSync(at(folder)).filter(f => ext.includes(path.extname(f))).sort()
 function json(file, broken) { try { return JSON.parse(read(file)) } catch { return broken } }
-function config() {
-  const settings = { language: 'en', font: '', numbers: '', weight: '', night: '', announce: '', ...json('settings.json', {}) }
+const sum = data => createHash('sha1').update(data).digest('hex').slice(0, 10)
+const LIB = ['buttons.js', 'announce.js', 'field.js']
+function config(preview) {
+  const settings = { language: 'en', font: '', numbers: '', weight: '', night: '', announce: '', field: '', ...json('settings.json', {}) }
   const known = list('languages', '.json').includes(settings.language + '.json')
   return {
-    settings, fonts: fonts(dir),
+    // A change to the panel itself is the only thing that loads it again.
+    app: sum(read('index.html') + LIB.map(f => read('lib', f)).join('')),
+    settings, fonts: fonts(dir).filter(f => f.id === settings.font || f.id === settings.numbers),
     language: { locale: 'en-GB', words: {}, ...json(`languages/${known ? settings.language : 'en'}.json`, {}) },
     // The clock comes first, then the projects, then the rest.
-    pages: list('pages', '.js', '.json').toSpliced(1, 0, ...projects.pages()).map(file => file.project ? file : file.endsWith('.js') ? { file, title: file.replace(/^\d+-|\.js$/g, '') }
+    pages: list('pages', '.js', '.json').toSpliced(1, 0, ...projects.pages(preview)).map(file => file.project ? file : file.endsWith('.js') ? { file, title: file.replace(/^\d+-|\.js$/g, ''), v: sum(read('pages', file)) }
       : { title: 'Broken: ' + file, widgets: [], ...json('pages/' + file, {}), file }),
     skins: list('skins', '.css').map(file => ({ file, css: read('skins', file) })),
     widgets: list('widgets', '.json').map(f => ({ label: 'Error in ' + f, ...json('widgets/' + f), name: f.slice(0, -5) })),
   }
 }
-const version = () => createHash('sha1').update(JSON.stringify(config())).digest('hex')
+const version = preview => sum(JSON.stringify(config(preview)))
 
 // A widget is a JSON file. The phone only sends its name, so it can only run what is on disk.
 function press(name) {
@@ -119,22 +123,37 @@ function press(name) {
 const commands = new Set(['play', 'next', 'prev', 'volup', 'voldown', 'mute'])
 const send = (res, code, type, body) => { res.writeHead(code, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'SAMEORIGIN' }); res.end(body) }
 
+// Pictures, films and fonts. The iPhone only plays a film that can be sent in parts.
+const TYPES = { '.mp4': 'video/mp4', '.webm': 'video/webm', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.woff2': 'font/woff2' }
+function media(req, res, file) {
+  const size = fs.statSync(file).size, part = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '')
+  let start = 0, end = size - 1
+  if (part && (part[1] || part[2])) {
+    if (part[1]) { start = Number(part[1]); if (part[2]) end = Math.min(end, Number(part[2])) } else start = Math.max(0, size - Number(part[2]))
+    if (start > end) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end() }
+  }
+  res.writeHead(part ? 206 : 200, { 'Content-Type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Content-Length': end - start + 1,
+    'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=604800', ...part && { 'Content-Range': `bytes ${start}-${end}/${size}` } })
+  const stream = fs.createReadStream(file, { start, end })
+  stream.on('error', () => res.destroy()); res.on('close', () => stream.destroy()); stream.pipe(res)
+}
+
 // The panel itself, for the phone and for the builder's preview. A preview presses nothing.
 function panel(req, res, preview, what, arg) {
   if (req.method === 'GET') {
     if (!what) return send(res, 200, 'text/html', read('index.html'))
-    if (what === 'stats') { lastSeen = Date.now(); return send(res, 200, 'application/json', JSON.stringify({ ...state, version: version() })) }
+    if (what === 'stats') { lastSeen = Date.now(); return send(res, 200, 'application/json', JSON.stringify({ ...state, version: version(preview) })) }
     if (what === 'art') return send(res, 200, 'image/jpeg', art)
-    const code = what === 'project' && projects.pages().find(p => p.project === arg)
-    if (code) return send(res, 200, 'text/javascript', code.code)
+    const code = what === 'project' && projects.code(arg)
+    if (code) return send(res, 200, 'text/javascript', code)
     const picture = what === 'picture' && projects.picture(decodeURIComponent(arg || ''))
-    if (picture) return send(res, 200, 'image/' + path.extname(picture).slice(1).toLowerCase().replace('jpg', 'jpeg'), fs.readFileSync(picture))
-    if (what === 'config') return send(res, 200, 'application/json', JSON.stringify(config()))
-    if (what === 'lib' && ['buttons.js', 'announce.js'].includes(arg)) return send(res, 200, 'text/javascript', read('lib', arg))
+    if (picture) return media(req, res, picture)
+    if (what === 'config') return send(res, 200, 'application/json', JSON.stringify(config(preview)))
+    if (what === 'lib' && LIB.includes(arg)) return send(res, 200, 'text/javascript', read('lib', arg))
     const file = what === 'pages' && list('pages', '.js').find(f => encodeURIComponent(f) === arg)
     if (file) return send(res, 200, 'text/javascript', read('pages', file))
-    const font = what === 'fonts' && fonts(dir).find(f => f.file && f.id === arg)
-    if (font) return send(res, 200, 'application/octet-stream', fs.readFileSync(at('fonts', font.id)))
+    const face = what === 'fonts' && fonts(dir).flatMap(f => f.faces || []).find(f => f.file === arg)
+    if (face) return media(req, res, at('fonts', face.path))
   }
   if (req.method === 'POST' && preview) return send(res, 204, 'text/plain')
   if (req.method === 'POST' && what === 'do' && commands.has(arg)) { helper.stdin.write(arg + '\nnow\n'); return send(res, 204, 'text/plain') }

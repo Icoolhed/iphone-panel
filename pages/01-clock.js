@@ -2,8 +2,9 @@
 const css = `
   .clockpage { height: 100%; display: grid; grid-template: 1fr auto / 1.05fr 1fr; gap: 0 36px; 
     padding: 22px max(28px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left)); }
-  .clockpage .clock { align-self: center; }
-  .clockpage time { display: block; font-size: min(31vh, 15.5vw); line-height: .95; font-weight: var(--big, 600); font-family: var(--numbers, var(--font)); letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+  .clockpage .clock { align-self: center; min-width: 0; }
+  .clockpage time i { display: inline-block; font-style: normal; }
+  .clockpage time { display: block; white-space: nowrap; font-size: min(31vh, 15.5vw); line-height: .95; font-weight: var(--big, 600); font-family: var(--numbers, var(--font)); letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
   .clockpage #date { margin-top: 10px; color: var(--dim); font-size: 19px; }
   .clockpage .stats { align-self: center; display: grid; gap: 20px; }
   .clockpage .row { display: grid; grid-template-columns: 1fr auto; align-items: baseline; row-gap: 8px; }
@@ -11,7 +12,9 @@ const css = `
   .clockpage .bar { grid-column: 1 / -1; height: 5px; background: var(--track); }
   .clockpage .bar i { display: block; height: 100%; width: 100%; background: var(--text); transform: scaleX(0); transform-origin: left; transition: transform .8s; }
   .clockpage .hot .bar i { background: var(--hot); } .clockpage .hot b { color: var(--hot-text); }
-  .clockpage footer { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; border-top: 2px solid var(--line); padding-top: 14px; }
+  .clockpage footer { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; position: relative; padding-top: 16px; }
+  /* The line fills up over a minute. */
+  .clockpage .minute { position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--track); } .clockpage .minute i { display: block; height: 100%; background: var(--line); transform-origin: left; }
   .clockpage .song { flex: 1; min-width: 0; } .clockpage .song div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .clockpage #title { font-size: 20px; font-weight: 600; } .clockpage #artist { color: var(--dim); min-height: 1.25em; }
   .clockpage button { width: 60px; height: 56px; border: 0; border-radius: 6px; background: none; color: var(--text); display: grid; place-items: center; }
@@ -30,6 +33,7 @@ const html = `
     <div class="row" id="ram"><span>Memory</span><b></b><div class="bar"><i></i></div></div>
   </section>
   <footer>
+    <div class="minute"><i></i></div>
     <div class="song"><div id="title">Nothing playing</div><div id="artist"></div></div>
     <button data-do="prev" aria-label="Previous track"><svg viewBox="0 0 24 24"><path d="M5 5h2.5v14H5zM20 5v14L9 12z"/></svg></button>
     <button data-do="play" aria-label="Play or pause"><svg viewBox="0 0 24 24"><path id="play" d="M7 4v16l13-8z"/></svg></button>
@@ -45,16 +49,33 @@ export default (root, page, ctx) => {
   for (const [id, word] of [['gpu', 'Graphics'], ['cpu', 'Processor'], ['ram', 'Memory']]) root.querySelector(`#${id} span`).textContent = ctx.t(word)
   const $ = id => root.querySelector('#' + id)
   const cap = s => s[0].toUpperCase() + s.slice(1)
+  // Only the digits that change move: the old one leaves upwards and the new one comes from below.
+  function digits(e, text) {
+    if (e.dataset.shown === text) return
+    const old = e.dataset.shown; e.dataset.shown = text
+    if (old?.length !== text.length) e.innerHTML = [...text].map(c => `<i>${c}</i>`).join('')
+    else [...text].forEach((c, i) => {
+      const d = e.children[i]
+      if (old[i] === c) return
+      d.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-.28em)', opacity: 0 }], { duration: 220, easing: 'ease-in' }).onfinish = () => {
+        d.textContent = c
+        d.animate([{ transform: 'translateY(.28em)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.22, 1, .36, 1)' })
+      }
+    })
+    setTimeout(() => ctx.fit(e), 300)
+  }
   function tick() {
     const d = new Date()
-    $('time').textContent = d.toLocaleTimeString(ctx.locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    digits($('time'), d.toLocaleTimeString(ctx.locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))
     $('date').textContent = cap(d.toLocaleDateString(ctx.locale, { weekday: 'long', day: 'numeric', month: 'long' }))
   }
   function row(id, text, share, hot) {
     const r = $(id); r.querySelector('b').textContent = text
     r.querySelector('i').style.transform = `scaleX(${share / 100})`; r.classList.toggle('hot', hot)
   }
-  tick(); setInterval(tick, 1000)
+  tick(); ctx.every(tick, 1000); ctx.refit(() => ctx.fit($('time')))
+  const minute = root.querySelector('.minute i')
+  ctx.loop(() => { minute.style.transform = `scaleX(${Date.now() % 60000 / 60000})` }, 10)
   return s => {
     const m = s.media
       if (s.gpu) row('gpu', `${s.gpu.load} %  ${s.gpu.temp}°`, s.gpu.load, s.gpu.temp >= 83); else row('gpu', '–', 0, false)

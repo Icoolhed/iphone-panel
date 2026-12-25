@@ -4,9 +4,10 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { createHash } from 'node:crypto'
 
 const claude = path.join(os.homedir(), '.claude')
-const PICTURE = /\.(jpe?g|png|webp|gif)$/i, DAY = 864e5
+const PICTURE = /\.(jpe?g|png|webp|gif|mp4|webm)$/i, DAY = 864e5
 const json = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) } catch { return null } }
 const files = (folder, ext) => { try { return fs.readdirSync(folder).filter(f => f.endsWith(ext)) } catch { return [] } }
 const alive = pid => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } }
@@ -69,14 +70,16 @@ export function projects(dir) {
   return {
     all: () => metas().map(m => ({ name: m.name, title: text(m.title || m.name, 60), show: m.show })),
     // A page stays for three days after its last change, unless it is set to always or never show.
-    pages() {
+    // The builder's preview has every page, also the hidden ones.
+    pages(every) {
       const all = sessions()
-      return metas().filter(m => m.show === 'always' || (m.show !== 'never' && (Date.now() - changed(m.name) < 3 * DAY || own(m, all)?.status === 'busy')))
-        .map(m => ({ file: 'project:' + m.name, title: text(m.title || m.name, 60), project: m.name, code: fs.readFileSync(at(m.name, 'page.js'), 'utf8') }))
+      return metas().filter(m => every || m.show === 'always' || (m.show !== 'never' && (Date.now() - changed(m.name) < 3 * DAY || own(m, all)?.status === 'busy')))
+        .map(m => ({ file: 'project:' + m.name, title: text(m.title || m.name, 60), project: m.name, v: createHash('sha1').update(fs.readFileSync(at(m.name, 'page.js'))).digest('hex').slice(0, 10) }))
     },
+    code: name => metas().some(m => m.name === name) ? fs.readFileSync(at(name, 'page.js'), 'utf8') : null,
     async read() {
       const now = Date.now(), all = sessions(), out = {}, found = {}
-      for (const { project: name, title } of this.pages()) {
+      for (const { project: name, title } of this.pages(true)) {
         const m = metas().find(m => m.name === name), s = own(m, all)
         let p = {}, log = {}
         try { p = { ...await data(name) } } catch (e) { p.error = text(e.message) }
@@ -86,7 +89,7 @@ export function projects(dir) {
         // It can rest for a moment between two pieces of work, so a stop counts after twenty seconds.
         if (works) was.rest = 0; else if (was.works) was.rest ||= now
         const stopped = was.works && !works && now - was.rest >= 20000
-        if (!known.has(name) && !first) announce('new', name, title)
+        if (!known.has(name) && !first && m.show !== 'never') announce('new', name, title)
         if (stopped && was.rest - was.since > 180000) announce('done', name, title, Math.round((was.rest - was.since) / 60000))
         if (stopped || (works && !was.works)) { was.since = stopped ? was.rest : now; was.works = works }
         known.set(name, was)
@@ -94,7 +97,7 @@ export function projects(dir) {
         p.pictures = list.map(([id, x, file]) => {
           const key = `${name}-${id}-${Math.round(fs.statSync(file).mtimeMs)}`
           found[key] = file
-          return { id: key, text: text(x.text) }
+          return { id: key, text: text(x.text), film: /\.(mp4|webm)$/i.test(file) }
         })
         out[name] = { ...p, title, working: was.works, since: was.since, helpers: log.helpers || 0, steps: p.steps || log.steps || [] }
       }

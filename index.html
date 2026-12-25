@@ -11,14 +11,17 @@
   * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; background: var(--bg, #000); color: var(--text); overflow: hidden; touch-action: none;
     font: 17px/1.25 var(--font); user-select: none; -webkit-user-select: none; }
-  #view { height: 100%; transition: transform 2s, opacity .8s; }
+  #field { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; transition: opacity .6s; }
+  #field.away, .off #field { opacity: 0; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .28s; }
+  #view { position: relative; height: 100%; transition: transform 2s, opacity .8s; }
   /* Dim red after dark, like the iPhone's own StandBy. */
   .night #view { --text: #d8291c; --dim: #7d1a12; --track: #250704; --press: #330a06; --line: #5a120b; --hot: #ff5a45; --hot-text: #ff5a45; color: var(--text); }
-  .night img, .night canvas { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(6) brightness(.6); }
+  .night .page img, .night .page video { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(6) brightness(.6); }
   .off #view { opacity: 0; pointer-events: none; }
   #track { height: 100%; display: flex; will-change: transform; transition: transform .5s cubic-bezier(.22, 1, .36, 1), opacity .25s; }
   #track.drag { transition: none; }
-  .page { flex: 0 0 100%; height: 100%; }
+  .page { flex: 0 0 100%; height: 100%; text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 5px var(--bg); }
   #where { position: fixed; top: 9px; left: 0; right: 0; height: 16px; font-size: 12px; color: var(--dim);
     text-transform: capitalize; pointer-events: none; opacity: 0; transition: opacity .8s; }
   #where.show { opacity: 1; transition-duration: .2s; }
@@ -30,15 +33,17 @@
   #where.drag #dots i:first-child { transition: none; }
   #where.x #skinname, #where.y #dots { opacity: 0; }
 </style>
+<canvas id="field"></canvas>
 <div id="view"><div id="track"></div></div>
 <style id="skin"></style>
 <div id="where"><div id="dots"></div><span id="skinname"></span></div>
 <script>
   const $ = id => document.getElementById(id), base = location.pathname.replace(/\/$/, '')
-  // Pages, widgets and skins are files on the computer. Any change there reloads the panel.
-  let lastOk = Date.now(), version, updates = []
+  // Pages, widgets and skins are files on the computer. When one changes, only what it touches is made again.
+  let lastOk = Date.now(), version, app, stats, built = [], mode = 0
   // The builder's preview asks for a page and a skin in the address, and saves nothing.
-  const asked = new URLSearchParams(location.hash.slice(1)), saved = key => asked.get(key) ?? localStorage[key]
+  let asked = new URLSearchParams(location.hash.slice(1))
+  const saved = key => asked.get(key) ?? localStorage[key]
   const remember = (key, value) => { if (!asked.has(key)) localStorage[key] = value }
   let told = Number(localStorage.told) || 0, showing, announcing = true, words = w => w
   // A new project, or one that gets done, takes over the screen for a few seconds.
@@ -69,16 +74,18 @@
   }
   // Where the pages are: the page's own place plus how far the finger has pulled.
   function place(x = 0, y = 0) {
+    at = page - x / innerWidth
     $('track').style.transform = `translate3d(calc(${-100 * page}% + ${x}px), ${y}px, 0)`
     $('track').style.opacity = 1 - Math.min(Math.abs(y) / 100, .6)
   }
   function turn(i) {
-    page = Math.max(0, Math.min(names.length - 1, i))
+    near(); page = Math.max(0, Math.min(names.length - 1, i))
     place()
   }
   function wear(i) {
     skin = (i + skins.length) % skins.length
     $('skin').textContent = sheets[skin]
+    dispatchEvent(new Event('refit'))
   }
   // The old skin leaves the way the finger went, and the new one comes in from the other side.
   function change(step, dir) {
@@ -93,57 +100,139 @@
       track.classList.remove('drag'); place()
     }, 220)
   }
-  async function setup() {
-    const config = await (await fetch(base + '/config')).json()
-    // Known words are translated, names you have written yourself are shown as they are.
-    const { language = { words: {}, locale: 'en-GB' }, settings = {}, fonts = [] } = config, ctx = { t: word => language.words[word] || word, locale: language.locale }
-    words = ctx.t; announcing = settings.announce !== 'off'
-    const root = document.documentElement, use = (name, id) => {
-      const f = fonts.find(f => f.id === id)
-      if (!f) return
-      if (f.file) { const face = new FontFace(f.id, `url("${base}/fonts/${f.id}")`); document.fonts.add(face); face.load().catch(() => {}) }
-      root.style.setProperty(name, f.css)
-    }
-    root.lang = language.locale
-    use('--font', settings.font); use('--numbers', settings.numbers)
-    if (settings.night) {
-      const [from, to] = settings.night.split('-').map(Number)
-      const dusk = () => { const h = new Date().getHours(); document.body.classList.toggle('night', from < to ? h >= from && h < to : h >= from || h < to) }
-      dusk(); setInterval(dusk, 60000)
-    }
-    if (settings.weight) root.style.setProperty('--big', settings.weight)
-    names = config.pages.map(p => p.file)
-    skins = config.skins.map(s => s.file); sheets = config.skins.map(s => s.css)
-    wear(Math.max(0, skins.indexOf(saved('skin'))))
-    for (const p of config.pages) {
-      const root = $('track').appendChild(document.createElement('div'))
-      root.className = 'page'
-      const url = p.project ? `${base}/project/${p.project}` : p.widgets ? `${base}/lib/buttons.js` : `${base}/pages/${encodeURIComponent(p.file)}`
-      const widgets = p.widgets?.map(n => config.widgets.find(w => w.name === n)).filter(Boolean)
-      try {
-        const update = (await import(url)).default(root, { ...p, widgets }, { ...ctx, picture: id => `${base}/picture/${encodeURIComponent(id)}` })
-        updates.push(p.project ? s => s.projects?.[p.project] && update?.(s.projects[p.project], s) : update)
-      }
-      catch (e) { root.textContent = p.file + ': ' + e.message }
-    }
-    $('track').classList.add('drag') // Straight to the page, without sliding past the others.
-    turn(Math.max(0, names.indexOf(saved('page')))); $('track').offsetHeight; $('track').classList.remove('drag')
+  // Only the page you see is drawn. Its neighbours wake up when a swipe starts.
+  let awake = 0, sleep
+  function near() { awake = 1; see(); clearTimeout(sleep); sleep = setTimeout(() => { if (drag) return near(); awake = 0; see() }, 700) }
+  function see() {
+    built.forEach((b, i) => {
+      const on = Math.abs(i - page) <= awake
+      if (on === b.on) return
+      b.on = on; b.root.style.visibility = on ? '' : 'hidden'
+      for (const f of b.seen) f(on)
+    })
   }
+  const faces = new Set()
+  async function font(f) {
+    await Promise.all((f?.faces || []).map(x => {
+      if (faces.has(x.file)) return
+      faces.add(x.file)
+      const face = new FontFace(f.id, `url("${base}/fonts/${x.file}")`, { weight: x.weight }); document.fonts.add(face)
+      return face.load().catch(() => {})
+    }))
+    return f?.css
+  }
+  async function build(p, widgets, key, ctx) {
+    const root = document.createElement('div'), end = new AbortController()
+    const b = { file: p.file, project: p.project, key, root, end, seen: [], loops: [], update() {} }
+    root.className = 'page'
+    const url = p.project ? `${base}/project/${p.project}` : p.widgets ? `${base}/lib/buttons.js` : `${base}/pages/${encodeURIComponent(p.file)}`
+    try {
+      const update = (await import(`${url}?${p.v || app}`)).default(root, { ...p, widgets }, { ...ctx, signal: end.signal,
+        picture: id => `${base}/picture/${encodeURIComponent(id)}`,
+        seen: f => b.seen.push(f), // Told when the page comes into view and leaves it.
+        loop: (draw, fps = 30) => b.loops.push({ draw, gap: 1000 / fps, last: 0 }), // Runs only while the page is in view.
+        every: (f, ms) => { const id = setInterval(f, ms); end.signal.addEventListener('abort', () => clearInterval(id)) },
+        refit: f => addEventListener('refit', f, { signal: end.signal }),
+        tint: color => { b.tint = color }, light: level => { b.level = level } })
+      b.update = p.project ? s => s.projects?.[p.project] && update?.(s.projects[p.project], s) : s => update?.(s)
+      if (stats) b.update(stats)
+    } catch (e) { root.textContent = p.file + ': ' + e.message }
+    return b
+  }
+  // Makes text smaller until it fits, because fonts differ a lot in width.
+  function fit(e) {
+    e.style.fontSize = ''
+    const room = e.clientWidth, wide = e.scrollWidth
+    if (room && wide > room + 1) e.style.fontSize = parseFloat(getComputedStyle(e).fontSize) * room / wide * .98 + 'px'
+  }
+  async function apply(config) {
+    if (app && app !== config.app) return location.reload()
+    app = config.app
+    // Known words are translated, names you have written yourself are shown as they are.
+    const { language, settings, fonts } = config, ctx = { t: word => language.words[word] || word, locale: language.locale, fit }
+    const [text, numbers] = await Promise.all([settings.font, settings.numbers].map(id => font(fonts.find(f => f.id === id))))
+    const next = []
+    for (const p of config.pages) {
+      const widgets = p.widgets?.map(n => config.widgets.find(w => w.name === n)).filter(Boolean), key = JSON.stringify([p, widgets, language])
+      const had = built.find(b => b.file === p.file)
+      next.push(had?.key === key ? had : await build(p, widgets, key, ctx))
+    }
+    const change = () => {
+      const root = document.documentElement, track = $('track'), here = built[page]?.file ?? saved('page')
+      const set = (name, value) => value ? root.style.setProperty(name, value) : root.style.removeProperty(name)
+      for (const b of built) if (!next.includes(b)) { b.end.abort(); b.root.remove() }
+      next.forEach((b, i) => { if (track.children[i] !== b.root) track.insertBefore(b.root, track.children[i] || null) })
+      built = next; names = built.map(b => b.file); $('dots').replaceChildren()
+      root.lang = language.locale; words = ctx.t; announcing = settings.announce !== 'off'; night = settings.night; dusk()
+      set('--font', text); set('--numbers', numbers); set('--big', settings.weight)
+      mode = { '': 0, lines: 1, stars: 2, off: -1 }[settings.field || ''] ?? 0
+      const worn = skins[skin] ?? saved('skin')
+      skins = config.skins.map(s => s.file); sheets = config.skins.map(s => s.css); wear(Math.max(0, skins.indexOf(worn)))
+      track.classList.add('drag') // Straight to the page, without sliding past the others.
+      turn(Math.max(0, names.indexOf(here))); track.offsetHeight; track.classList.remove('drag')
+    }
+    // One picture fades into the next. Older phones change at once.
+    if (built.length && document.startViewTransition && !document.hidden) await document.startViewTransition(change).updateCallbackDone
+    else change()
+  }
+  let night
+  function dusk() {
+    const [from, to] = (night || '0-0').split('-').map(Number), h = new Date().getHours()
+    document.body.classList.toggle('night', from < to ? h >= from && h < to : from > to && (h >= from || h < to))
+  }
+  setInterval(dusk, 60000)
+
+  let next, asking
   async function load() {
+    if (asking) return
+    asking = true; clearTimeout(next)
     try {
       const r = await fetch(base + '/stats', { signal: AbortSignal.timeout(4000) })
       if (!r.ok) throw 0
-      const s = await r.json()
-      lastOk = Date.now()
-      if (!version) { await setup(); version = s.version }
-      else if (version !== s.version) return location.reload()
-      for (const update of updates) try { update?.(s) } catch {}
-      news(s.event).catch(() => {})
-    } catch {}
+      stats = await r.json(); lastOk = Date.now()
+      if (version !== stats.version && !drag) { await apply(await (await fetch(base + '/config')).json()); version = stats.version }
+      for (const b of built) try { b.update(stats) } catch (e) { console.error(b.file, e) }
+      news(stats.event).catch(() => {})
+    } catch (e) { if (e) console.warn(String(e)) }
     // The screen goes black when the computer is off, which spares the OLED.
     document.body.classList.toggle('off', Date.now() - lastOk > 15000)
-    setTimeout(load, 1500)
+    asking = false; next = setTimeout(load, 1000)
   }
+  // The builder turns its preview through the address.
+  addEventListener('hashchange', () => {
+    asked = new URLSearchParams(location.hash.slice(1))
+    const s = skins.indexOf(asked.get('skin')), p = names.indexOf(asked.get('page'))
+    if (s >= 0 && s !== skin) wear(s)
+    if (p >= 0 && p !== page) turn(p)
+  })
+
+  // Everything that moves is drawn from here, so nothing runs for a page out of view.
+  let at = 0, energy = 0, level = 1, pull = 0, color, colorOf = '', wanted = [0, 0, 0], back = [0, 0, 0], drawn = 0
+  const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+  const rgb = c => { pen.fillStyle = '#000'; pen.fillStyle = c.trim(); pen.fillRect(0, 0, 1, 1); return [...pen.getImageData(0, 0, 1, 1).data.slice(0, 3)].map(x => x / 255) }
+  const still = matchMedia('(prefers-reduced-motion: reduce)')
+  function frame(now) {
+    requestAnimationFrame(frame)
+    if (document.hidden || document.body.classList.contains('off')) return
+    for (const b of built) if (b.on) for (const l of b.loops) if (now - l.last >= l.gap - 5) { l.last = now; l.draw(now) }
+    const away = mode < 0 || !light || (built[page]?.project && !awake)
+    $('field').classList.toggle('away', !!away)
+    if (away || now - drawn < (awake || now - touched < 1500 ? 14 : 36)) return
+    drawn = now
+    const style = getComputedStyle($('view')), key = [document.body.className, skin, built[page]?.tint, style.getPropertyValue('--line'), style.getPropertyValue('--field')].join()
+    if (key !== colorOf) {
+      colorOf = key; back = rgb(style.getPropertyValue('--bg') || '#000')
+      wanted = rgb(!document.body.classList.contains('night') && built[page]?.tint || style.getPropertyValue('--field') || style.getPropertyValue('--line'))
+      color ||= wanted
+    }
+    color = color.map((c, i) => c + (wanted[i] - c) * .06)
+    energy += (Math.max(stats?.cpu || 0, stats?.gpu?.load || 0) / 100 - energy) * .03; pull += (at - pull) * .16
+    level += ((built[page]?.level ?? 1) * (1 - .45 * Math.max(...color.map((c, i) => c * [.3, .59, .11][i]))) - level) * .08
+    light.draw(still.matches ? 20000 : now, { energy, pull, level, mode, color, bg: back })
+  }
+  let light, touched = -9999
+  import(base + '/lib/field.js').then(m => { light = m.default($('field')) }).catch(() => {})
+  requestAnimationFrame(frame)
   // Swipes follow the finger, like on the iPhone: drag back to cancel, flick to go on, catch it mid-flight.
   // They only start away from the bottom edge, which has the iPhone's own gesture.
   let drag, swiped, held, wait
@@ -154,6 +243,7 @@
   const band = (d, size) => d * .55 / (1 + Math.abs(d) * .55 / size)
   addEventListener('pointerdown', e => {
     if (!e.isPrimary) return
+    light?.tap(e.clientX, e.clientY); touched = performance.now(); near()
     swiped = false; letGo()
     held = e.target.closest?.('button')
     const b = held

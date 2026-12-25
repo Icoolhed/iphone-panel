@@ -20,7 +20,7 @@ To start it hidden every time you sign in to Windows, run `powershell -Execution
 
 ## Builder
 
-Open http://localhost:8377/builder on the PC to change pages, widgets, skins, language and font. Changes are saved at once and the phone reloads by itself. It only answers on the PC itself.
+Open http://localhost:8377/builder on the PC to change pages, widgets, skins, language and font. Changes are saved at once, and the phone fades over to them within a second or two. It only answers on the PC itself.
 
 ## Pages, widgets and skins
 
@@ -30,8 +30,10 @@ Swipe sideways to change page, and up or down in the middle of the screen to cha
 - `widgets/`: one JSON file each, with `label`, `icon` (an SVG path on a `box` x `box` grid) and one of `open`, `key`, `do`, `minutes` or `show`.
 - `skins/`: CSS with the colors.
 - `languages/`: the words and the date format, one file per language. The builder can edit, copy and delete them.
-- `fonts/`: put `.ttf`, `.otf` or `.woff2` files here, or add them in the builder. `built-in.json` lists fonts the iPhone already has.
+- `fonts/`: put `.ttf`, `.otf` or `.woff2` files here, or add them in the builder. `library/` holds 110 free fonts with their licences, and `built-in.json` lists the ones the iPhone already has.
 - `icons.json`: the icons the builder offers, from [Phosphor](https://phosphoricons.com) (MIT) and [Simple Icons](https://simpleicons.org) (CC0; the logos belong to their owners).
+
+The moving dots behind the pages are drawn by `lib/field.js`. They follow the computer's load, answer a touch and take their color from the skin's `--line`, or from the cover on a page with only a song. Settings has other backgrounds.
 
 ## Project pages
 
@@ -41,9 +43,9 @@ A page is a folder in `projects/`:
 
 - `meta.json`: `title`, and `session` (a Claude Code session id) or `match` (a pattern for the session's name).
 - `page.js`: a module like `pages/01-clock.js`. Its update function gets the project's data as the first argument.
-- `data.json`: anything the page shows. `steps` is a list of `{ "text", "state", "note" }` with `done`, `now` or `left`, and `pictures` is `{ "id": { "file", "text" } }`. `data.mjs` can be used instead, to read figures the project already keeps.
+- `data.json`: anything the page shows. `steps` is a list of `{ "text", "state", "note" }` with `done`, `now` or `left`, and `pictures` is `{ "id": { "file", "text" } }`, where a file can also be an mp4. `data.mjs` can be used instead, to read figures the project already keeps.
 
-`projects.mjs` adds `working`, `since`, `helpers` and, if the data has none, the steps of the session's plan. It reads the files Claude Code keeps in `~/.claude`, which are not a public format, so an update can break that part. `projects/skybreak/` is an example. The other project folders are not in git.
+`projects.mjs` adds `working`, `since`, `helpers` and, if the data has none, the steps of the session's plan. It reads the files Claude Code keeps in `~/.claude`, which are not a public format, so an update can break that part. `projects/skybreak/` is an example. It cuts short clips from the films on Skybreak's status page with ffmpeg and keeps them in `clips/`. The other project folders and the clips are not in git.
 
 ## Stand
 

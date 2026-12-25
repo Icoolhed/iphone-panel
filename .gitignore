@@ -12,3 +12,4 @@ key.txt
 # Pages made for other projects
 projects/*
 !projects/skybreak/
+projects/skybreak/clips/
