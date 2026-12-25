@@ -67,7 +67,8 @@ A page is a folder in `projects/`:
 
 - `v-test.3mf`: a light test of the back edge and its two tall stops, with a line every 5 mm. Print this first, in a light color.
 - `iphone-stand-plate-1.3mf`: the stand, black with a red line (two filaments).
-- `iphone-stand-plate-2.3mf`: the charging plate.
+- `iphone-stand-plate-2.3mf`: the charging plate. It has no room for a charger, so use it with a cable.
+- `iphone-stand-magsafe-plate.3mf`: the same plate with a seat for a MagSafe puck, 56 mm wide and 5.3 mm thick. Not printed yet.
 - `iphone-stand-all.3mf`: both of the above in one print.
 
 The full stand has not been printed yet; the second test piece fits the foot. A first flat test piece showed that the monitor foot floats above the desk, so the stand got two 35 mm stops at the back. `stand/model/` has the source in Partdown.

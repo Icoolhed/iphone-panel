@@ -5,9 +5,9 @@ part "Charging plate" {
   color "#2a2c30"
   made by print(walls: 3, infill: 25)
   or made by print(process: "SLS"), material "PA12"
-  param puck: count = 0 in 0..1 "MagSafe puck (1 = yes)"
+  param puck: count = 1 in 0..1 "MagSafe puck (1 = yes)"
   param puck_d = 56 mm in 54..62 mm "Puck diameter"
-  param puck_t = 5.6 mm in 4..6.5 mm "Puck thickness"
+  param puck_t = 5.33 mm in 4..6.5 mm "Puck thickness"
   param play = 0.3 mm in 0.15..0.6 mm "Sliding play per side"
   let long = [54 mm, 62 mm][puck]
 
@@ -24,8 +24,12 @@ part "Charging plate" {
   // rough: the puck's middle is taken as the phone's middle, 35.75 mm up from its lower edge
   // While the puck is off, this is only a dot inside the middle air slot
   let seat_d = [3 mm, puck_d + 0.4 mm][puck]
-  sketch puck_plan on xy(5 mm) { seat = circle(d: seat_d, center: [0, [27 mm, 31.75 mm][puck]]) + rect([1 mm, 5 mm][puck], [1 mm, 34 mm][puck], center: [0, [27 mm, 15 mm][puck]]) }
+  sketch puck_plan on xy(5 mm) { seat = circle(d: seat_d, center: [0, [27 mm, 31.75 mm][puck]]) + rect([1 mm, 6 mm][puck], [1 mm, 34 mm][puck], center: [0, [27 mm, 15 mm][puck]]) }
   puck_seat = cut(puck_plan, depth: 5.2 mm + puck_t)
+
+  // why: the stiff sleeve on the cable reaches below the plate, so it needs room to lean back into the hole in the stand
+  sketch sleeve_plan on xy(5 mm) { room = rect([1 mm, 6 mm][puck], [1 mm, 16 mm][puck], center: [0, [27 mm, 0 mm][puck]]) }
+  sleeve = cut(sleeve_plan, depth: 20 mm)
 
   // Slots that let warm air through behind the phone
   sketch vent_plan on xy(5 mm) { slots = repeat(slot(from: [-19 mm, 0], to: [19 mm, 0], width: 4 mm), at: row(from: [0, 11 mm], to: [0, 43 mm], count: 5)) }
