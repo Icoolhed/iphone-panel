@@ -28,7 +28,7 @@ Each page is a file in `pages/` and each skin a file in `skins/`, in name order.
 
 Each tile on the button page is a JSON file in `widgets/`, in name order. Rename to move it, delete to remove it, copy to make a new one; the panel reloads by itself.
 
-`label` is the text and `icon` an SVG path on a 24x24 grid. Then one of:
+`label` is the text, `color` the color behind the icon and `icon` an SVG path on a `box` x `box` grid (24 if left out). The icons are from [Phosphor](https://phosphoricons.com) (MIT) and [Simple Icons](https://simpleicons.org) (CC0; the logos belong to their owners). Then one of:
 
 - `"open": "steam://open/main"`: opens an address, program or file
 - `"key": "win+shift+s"`: presses a key combination
