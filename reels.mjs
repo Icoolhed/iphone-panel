@@ -4,7 +4,7 @@ import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
-const KINDS = ['starts', 'rests'], FILM = /\.(webm|mp4|mov|mkv|m4v|gif)$/i, WIDE = 1688, HIGH = 780, LONGEST = 12
+const KINDS = ['starts', 'rests'], FILM = /\.(webm|mp4|mov|mkv|m4v|gif)$/i, WIDE = 1688, HIGH = 780, LONGEST = 16
 const run = args => new Promise(done => execFile('ffmpeg', ['-hide_banner', '-nostdin', ...args], { windowsHide: true, maxBuffer: 1 << 26, timeout: 300000 }, (e, _, said) => done({ e, said })))
 
 export default function reels(dir) {
@@ -15,14 +15,15 @@ export default function reels(dir) {
   const free = (folder, name, ext) => { let n = name; for (let i = 2; fs.existsSync(path.join(folder, n + ext)); i++) n = `${name} ${i}`; return path.join(folder, n + ext) }
 
   async function make(kind, file) {
-    const from = at(kind, file), { e, said } = await run(['-i', from, '-an', '-vf', 'cropdetect=24:2:0,blackdetect=d=0.2:pix_th=0.08', '-f', 'null', '-'])
+    const from = at(kind, file), { e, said } = await run(['-i', from, '-an', '-vf', 'cropdetect=24:2:0,blackdetect=d=0.2:pix_th=0.08:pic_th=0.9995', '-f', 'null', '-'])
     const size = /Video:.*?\b(\d{2,5})x(\d{2,5})\b/.exec(said), long = [...said.matchAll(/time=(\d+):(\d+):([\d.]+)/g)].at(-1)
     if (e || !size || !long) throw new Error(e?.code === 'ENOENT' ? 'ffmpeg is not installed' : 'not a film that can be read')
     const w = Number(size[1]), h = Number(size[2]), all = long[1] * 3600 + long[2] * 60 + Number(long[3])
     // Black before and after is cut away, and so are black bars, but not the empty space around a small logo.
     const black = [...said.matchAll(/black_start:([\d.]+) black_end:([\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])])
-    const start = Math.max(0, (black.find(b => b[0] < .1)?.[1] ?? 0) - .15), last = black.find(b => b[1] > all - .15 && b[0] > start + 1)
-    const end = Math.min(last ? last[0] : all, start + LONGEST), [cw, ch, cx, cy] = [...said.matchAll(/crop=(\d+):(\d+):(\d+):(\d+)/g)].at(-1)?.slice(1).map(Number) || [w, h, 0, 0]
+    const start = Math.max(0, (black.find(b => b[0] < .1)?.[1] ?? 0) - .15), most = Math.min(all, start + LONGEST)
+    // It never ends on black: then there would be nothing to fall apart.
+    const end = black.find(b => b[0] > start + 1 && b[0] < most && b[1] > most - .15)?.[0] ?? most, [cw, ch, cx, cy] = [...said.matchAll(/crop=(\d+):(\d+):(\d+):(\d+)/g)].at(-1)?.slice(1).map(Number) || [w, h, 0, 0]
     const bars = cw >= w * .55 && ch >= h * .55 && (cw > w * .97 || ch > h * .97) && cw > 0
     const part = at(kind, 'ready', '.part')
     const made = await run(['-y', '-ss', start.toFixed(2), '-to', end.toFixed(2), '-i', from, '-an', '-vf', `${bars ? `crop=${cw}:${ch}:${cx}:${cy},` : ''}scale=${WIDE}:${HIGH}:force_original_aspect_ratio=increase:flags=lanczos,crop=${WIDE}:${HIGH},fps=60,setsar=1,format=yuv420p`,
