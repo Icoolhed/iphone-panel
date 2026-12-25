@@ -4,13 +4,14 @@
 
 An old iPhone as a small desk display for a Windows PC, in a 3D printed stand. A homemade take on the Corsair Xeneon Edge.
 
-![The mixer page](docs/mixer.png)
+![Four pages: the moon and the time, the computer's load, the mixer, and the days of the year](docs/pages.png)
 
 The PC serves a web page on the local network and the phone shows it full screen. No jailbreak or app is needed.
 
 - **Shows** clocks in many styles, computer load, weather, what is playing, GitHub activity and more.
-- **Controls** music, volume, each channel in SteelSeries Sonar with ChatMix, programs, shortcuts and timers.
+- **Controls** music, volume, programs, shortcuts and timers, and in SteelSeries Sonar each channel, ChatMix and which headphones the sound goes to.
 - **Is yours to change** in a builder on the PC: pages, layout, colors, about 140 fonts, 1,700 icons, moving backgrounds and 13 languages.
+- **Starts with a show**: fifteen animations that become the time and then the page, or films of your own.
 - **Spares the screen**: it goes black when nobody is there.
 
 ## Start
@@ -84,7 +85,7 @@ The Today page has the next event, things to do, what is up or down, and a Bambu
 
 The link and the code are kept in `private.json`, which is not in the repository.
 
-Mute silences every device that plays, since programs like SteelSeries Sonar give each kind of sound a device of its own. The mixer, ChatMix and the single channels need Sonar in its classic mode, not streamer mode. Pull a channel up or down, or tap it to mute. ChatMix is pulled by its knob, and a tap sets it back to the middle. Headphones goes between two devices of your choice for all of Sonar's channels at once, and shows which one is used. Sonar's interface is not a public one, so an update can break this part.
+Mute silences every device that plays, since programs like SteelSeries Sonar give each kind of sound a device of its own. The mixer, ChatMix and the single channels need Sonar in its classic mode, not streamer mode. Pull a channel up or down, or tap it to mute. ChatMix is pulled by its knob, and a tap sets it back to the middle. The Headphones button moves all of Sonar's channels between two devices with one tap, and shows which one is used. Choose the two and name them in the builder. Sonar's interface is not a public one, so an update can break this part.
 
 ## Sparing the screen
 
