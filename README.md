@@ -25,6 +25,7 @@ To start it hidden every time you sign in to Windows, run `powershell -Execution
 - `v-test.3mf`: a light test of the back edge and its two tall stops, with a line every 5 mm. Print this first, in a light color.
 - `iphone-stand-plate-1.3mf`: the stand, black with a red line (two filaments).
 - `iphone-stand-plate-2.3mf`: the charging plate.
+- `iphone-stand-all.3mf`: both of the above in one print.
 
 The full stand has not been printed yet; the second test piece fits the foot. A first flat test piece showed that the monitor foot floats above the desk, so the stand got two 35 mm stops at the back. `stand/model/` has the source in Partdown.
 
