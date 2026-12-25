@@ -7,7 +7,6 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Panel">
 <title>Panel</title>
-<link id="skin" rel="stylesheet">
 <style>
   * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; background: var(--bg, #000); color: var(--text); overflow: hidden; touch-action: none;
@@ -29,6 +28,7 @@
   #where.x #skinname, #where.y #dots { opacity: 0; }
 </style>
 <div id="view"><div id="track"></div></div>
+<style id="skin"></style>
 <div id="where"><div id="dots"></div><span id="skinname"></span></div>
 <script>
   const $ = id => document.getElementById(id), base = location.pathname.replace(/\/$/, '')
@@ -55,46 +55,18 @@
     page = Math.max(0, Math.min(names.length - 1, i))
     place()
   }
-  function change(step) {
-    $('track').style.opacity = 0
+  // The old skin leaves the way the finger went, and the new one comes in from the other side.
+  function change(step, dir) {
+    const track = $('track')
+    place(0, 40 * dir); track.style.opacity = 0
     setTimeout(() => {
-      $('skin').onload = $('skin').onerror = () => place()
       wear(skin + step)
       localStorage.skin = skins[skin]
       where('y')
-    }, 200)
-  }
-  function wear(i) {
-    skin = (i + skins.length) % skins.length
-    $('skin').href = `${base}/skins/${encodeURIComponent(skins[skin])}`
-  }
-  async function setup(pages) {
-    for (const name of pages) {
-      const root = $('track').appendChild(document.createElement('div'))
-      root.className = 'page'
-      try { updates.push((await import(`${base}/pages/${encodeURIComponent(name)}`)).default(root)) }
-      catch (e) { root.textContent = name + ': ' + e.message }
-    }
-  }
-  async function load() {
-    try {
-      const r = await fetch(base + '/stats', { signal: AbortSignal.timeout(4000) })
-      if (!r.ok) throw 0
-      const s = await r.json()
-      lastOk = Date.now()
-      const now = JSON.stringify([s.pages, s.skins, s.widgets])
-      if (!files) {
-        files = now; names = s.pages; skins = s.skins
-        wear(Math.max(0, skins.indexOf(localStorage.skin)))
-        await setup(s.pages)
-        turn(Math.max(0, names.indexOf(localStorage.page)))
-      }
-      else if (files !== now) return location.reload()
-      for (const update of updates) try { update?.(s) } catch {}
-    } catch {}
-    // The screen goes black when the computer is off, which spares the OLED.
-    document.body.classList.toggle('off', Date.now() - lastOk > 15000)
-    setTimeout(load, 1500)
+      track.classList.add('drag'); place(0, -40 * dir); track.style.opacity = 0
+      track.offsetHeight
+      track.classList.remove('drag'); place()
+    }, 220)
   }
   // Swipes follow the finger, like on the iPhone: drag back to cancel, flick to go on, catch it mid-flight.
   // They only start away from the bottom edge, which has the iPhone's own gesture.
@@ -148,7 +120,7 @@
     const far = Math.abs(speed) > .3 ? Math.sign(speed) === Math.sign(last.d) : Math.abs(last.d) > size * (axis === 'x' ? .4 : .25)
     const step = e.type === 'pointerup' && far ? -Math.sign(last.d) : 0
     if (axis === 'x') { turn(page + step); localStorage.page = names[page]; where('x') }
-    else if (step && skins.length) change(step)
+    else if (step && skins.length) change(step, -step)
     else place()
   }
   addEventListener('pointerup', release)
