@@ -24,6 +24,7 @@ Grenen `sidor-och-skins`. Inget är pushat: först ska Isak prova på telefonen 
 - Vädret visar bara temperaturen, men `look` kan lägga till högsta och lägsta (`range`) eller himlen i ord (`outlook`). Nya väderwidgetar utan egen ort följer väderwidgeten (`places` i `server.mjs`).
 - Fler widgetar: kommande timmar, kommande dagar, solens bana, månen med rätt fas, känns som, regn, vind, luftkvalitet, ljudstaplar, årets prickar, egen bild, ping, VRAM och grafikeffekt.
 - Fler bakgrunder i `lib/field.js` (läge under 10 är prickar, från 10 mjuka), plus jorden och solen just nu, låtens omslag och egna bilder och filmer (`backdrop` i `index.html`, `pictures/`).
+- Varje bakgrund är ett eget litet grafikprogram som görs i förväg (`prepare`), och bakgrunder tonar över vid sidbyte. Kurvornas historik ligger i servern (`state.past`).
 - `sound.ps1` lyssnar på datorns ljud, bara medan panelen visar det.
 - Färdiga sidor i `presets.json` visas på en tom sida i byggaren.
 - Projektsidornas CSS gäller hela panelen. Undvik klassnamn som en projektsida använder, till exempel `sky`.

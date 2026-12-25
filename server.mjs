@@ -42,6 +42,9 @@ function readCpu() {
   Object.assign(state, { ram: Math.round(100 * used / all), ramUsed: used / 2 ** 30, ramTotal: all / 2 ** 30 })
 }
 
+// The last minute and a half, kept here so that the curves are there at once.
+function remember() { for (const [k, v] of [['cpu', state.cpu], ['gpu', state.gpu?.load], ['ram', state.ram]]) { const past = (state.past ||= {})[k] ||= []; past.push(v || 0); if (past.length > 60) past.shift() } }
+
 let gpuBusy = false
 function readGpu() {
   if (gpuBusy) return
@@ -98,7 +101,7 @@ function act(line) {
 // Reads the computer only while a panel is open.
 setInterval(() => {
   if (Date.now() - lastSeen > 10000) return
-  readCpu(); readGpu(); helper.stdin.write('now\n')
+  readCpu(); readGpu(); remember(); helper.stdin.write('now\n')
 }, 1500)
 let reading = false
 setInterval(async () => {

@@ -23,7 +23,7 @@
   :root { --safe-top: env(safe-area-inset-top); --safe-right: env(safe-area-inset-right); --safe-bottom: env(safe-area-inset-bottom); --safe-left: env(safe-area-inset-left); }
   /* The preview has the margins of an iPhone on its side, and a font as wide as the iPhone's. */
   .preview { --safe-right: 47px; --safe-left: 47px; --safe-bottom: 21px; }
-  #field { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; transition: opacity .6s; }
+  #field { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; transition: opacity .26s; }
   /* A picture or film behind the pages. It is dimmed so that you can read what is on it. */
   #back { position: fixed; inset: 0; overflow: hidden; }
   #back > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.2s; } #back > .on { opacity: .62; }
@@ -61,7 +61,7 @@
   const $ = id => document.getElementById(id), base = location.pathname.replace(/\/$/, '')
   // Pages, widgets and skins are files on the computer. When one changes, only what it touches is made again.
   const trial = base.startsWith('/builder'); document.documentElement.classList.toggle('preview', trial)
-  let lastOk = Date.now(), version, app, stats, built = [], panelMode = 0, panelField = ''
+  let lastOk = Date.now(), version, app, stats, built = [], panelField = ''
   const MODES = { waves: 0, lines: 1, stars: 2, planet: 3, snow: 4, fire: 5, aurora: 10, smoke: 11, hole: 12, rain: 13, drops: 14, silk: 15, sound: 16, off: -1 }
   // The builder's preview asks for a page and a skin in the address, and saves nothing.
   let asked = new URLSearchParams(location.hash.slice(1))
@@ -186,10 +186,10 @@
       const set = (name, value) => value ? root.style.setProperty(name, value) : root.style.removeProperty(name)
       for (const b of built) if (!next.includes(b)) { b.end.abort(); b.root.remove() }
       next.forEach((b, i) => { if (track.children[i] !== b.root) track.insertBefore(b.root, track.children[i] || null) })
-      laps = 0; at = 0; built = next; names = built.map(b => b.file); $('dots').replaceChildren()
+      laps = 0; at = 0; built = next; warm(); names = built.map(b => b.file); $('dots').replaceChildren()
       root.lang = language.locale; words = ctx.t; announcing = settings.announce !== 'off'; night = settings.night; dusk()
       set('--font', text); set('--numbers', numbers); set('--big', settings.weight)
-      panelField = settings.field; panelMode = MODES[settings.field] ?? (settings.field ? -1 : 0)
+      panelField = settings.field
       const worn = trial ? asked.get('skin') : skins[skin] ?? saved('skin'), was = skin
       skins = config.skins.map(s => s.file); sheets = config.skins.map(s => s.css); wear(skins.includes(worn) ? skins.indexOf(worn) : Math.min(was, skins.length - 1)) // A skin that got a new name keeps its place.
       track.classList.add('drag') // Straight to the page, without sliding past the others.
@@ -243,9 +243,14 @@
     requestAnimationFrame(frame)
     if (document.hidden || document.body.classList.contains('off')) return
     for (const b of built) if (b.on) for (const l of b.loops) if (now - l.last >= l.gap - 5) { l.last = now; l.draw(now) }
-    const own = built[page]?.field, mode = own ? MODES[own] ?? -1 : panelMode, away = mode < 0 || !light || (built[page]?.project && !awake)
-    $('field').classList.toggle('away', !!away); backdrop(own || panelField); listen(mode === 16)
-    if (away || now - drawn < (awake || now - touched < 1500 ? 14 : 36)) return
+    let own = built[page]?.field || panelField
+    if (own === 'cover' && !stats?.media?.art) own = '' // Nothing plays, so there is no cover.
+    const next = MODES[own || 'waves'] ?? -1
+    // One background fades out before another fades in.
+    if (next !== mode && now >= swapAt) { if (swapAt && fading) { mode = next; fading = false } else if (mode < 0) mode = next; else { fading = true; swapAt = now + 260 } } else if (next === mode) fading = false
+    const away = mode < 0 || fading || !light || (built[page]?.project && !awake)
+    $('field').classList.toggle('away', !!away); backdrop(own); listen(next === 16)
+    if (mode < 0 || !light || (away && !fading) || now - drawn < (awake || now - touched < 1500 ? 14 : 36)) return
     drawn = now
     const style = getComputedStyle($('view')), key = [document.body.className, skin, built[page]?.tint, style.getPropertyValue('--line'), style.getPropertyValue('--field')].join()
     if (key !== colorOf) {
@@ -258,7 +263,15 @@
     level += ((built[page]?.level ?? 1) * (1 - .45 * Math.max(...color.map((c, i) => c * [.3, .59, .11][i]))) - level) * .08
     light.draw(still.matches ? 20000 : now, { energy, pull, sway: pull - at, level, mode, color, bg: back, bands })
   }
-  let light, touched = -9999
+  let light, touched = -9999, mode = -1, fading = false, swapAt = 0
+  // The backgrounds the pages use are made one at a time, while nothing moves.
+  function warm() {
+    const wanted = [...new Set([...built.map(b => b.field), panelField || 'waves'].map(f => MODES[f]).filter(m => m >= 0))].filter(m => !warm.done.has(m))
+    if (!light || !wanted.length) return
+    if (!drag && !awake) { warm.done.add(wanted[0]); light.prepare(wanted[0]) }
+    setTimeout(warm, 250)
+  }
+  warm.done = new Set()
   // Pictures from space, your own pictures and films, or the cover of the song, blurred.
   let shown
   function backdrop(field) {
@@ -280,15 +293,15 @@
   const bands = new Float32Array(24), aim = new Float32Array(24)
   let ear, quiet = 0
   function listen(wanted) {
-    wanted ||= built.some(b => b.on && b.hears)
+    wanted ||= !!built[page]?.hears
     if (wanted) quiet = performance.now()
     if (wanted && (!ear || ear.readyState === 2)) { if (performance.now() - (listen.tried || -9999) < 3000) return; listen.tried = performance.now(); ear = new EventSource(base + '/sound'); ear.onmessage = e => { for (let i = 0; i < 24; i++) aim[i] = parseInt(e.data.substr(i * 2, 2), 16) / 255 } }
-    if (!wanted && ear && performance.now() - quiet > 4000) { ear.close(); ear = null; aim.fill(0) }
+    if (!wanted && ear && performance.now() - quiet > 15000) { ear.close(); ear = null; aim.fill(0) }
     // Up fast, down slowly.
     for (let i = 0; i < 24; i++) bands[i] += (aim[i] - bands[i]) * (aim[i] > bands[i] ? .5 : .14)
   }
   addEventListener('visibilitychange', () => { if (document.hidden && ear) { ear.close(); ear = null; aim.fill(0) } })
-  import(base + '/lib/field.js').then(m => { light = m.default($('field')) }).catch(() => {})
+  import(base + '/lib/field.js').then(m => { light = m.default($('field')); warm() }).catch(() => {})
   requestAnimationFrame(frame)
   // A project's page has its own colors, so the skin is not changed there.
   // Swipes follow the finger, like on the iPhone: drag back to cancel, flick to go on, catch it mid-flight.
