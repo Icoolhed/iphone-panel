@@ -25,6 +25,7 @@
   svg { fill: currentColor; display: block; }
   .found { display: grid; gap: 2px; margin: -6px 0 12px; } .found:empty { display: none; } .found button { text-align: left; }
   .field { display: grid; gap: 5px; margin-bottom: 12px; color: #8d8d92; } .field > * { color: #ececec; width: 100%; }
+  .saved { display: inline-flex; } .saved .chip { border-radius: 7px 0 0 7px; } .saved .chip + button { border-radius: 0 7px 7px 0; padding: 7px 10px; color: #8a8a90; }
   .finder { display: grid; gap: 8px; } .icons { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; max-height: 324px; overflow-y: auto; } .icons button { padding: 0; height: 34px; display: grid; place-items: center; background: none; } .icons button:hover { background: #252528; } .icons .on, .icons .on:hover { background: #ececec; } .icons svg { width: 20px; height: 20px; }
   .narrow { max-width: 300px; }
   .colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 0 14px; } input[type=color] { padding: 3px; height: 44px; }
@@ -95,6 +96,7 @@
       if (kind === 'widget') put(data.widgets, 'name', name, { ...value, name })
       if (kind === 'skin') put(data.skins, 'name', name, { name, css: value })
       if (kind === 'settings') data.settings = value
+      if (kind === 'saved') data.saved = value
       if (kind === 'language') put(data.languages, 'code', name, { ...value, code: name })
       if (kind === 'project') data.projects.find(p => p.name === name).show = value
     }
@@ -369,10 +371,33 @@
   const GITHUB = ['contributions', 'today', 'streak', 'year', 'prs']
   const SKY = ['weather', 'forecast', 'days', 'sun', 'moon', 'feels', 'rain', 'wind', 'air']
   const kinds = [['Shows', w => w.show && !GITHUB.includes(w.show) && !SKY.includes(w.show)], ['Weather and sky', w => SKY.includes(w.show)], ['GitHub', w => GITHUB.includes(w.show)], ['Sound and lock', w => w.do], ['Windows', w => w.key], ['Timers', w => w.minutes], ['Opens', w => w.open !== undefined]]
+  // Widgets kept for later, with the look they had. The same thing is never kept twice.
+  const flat = o => JSON.stringify(Object.entries(o).filter(([k, v]) => v !== undefined && k !== 'name' && k !== 'at').sort((a, b) => a[0] < b[0] ? -1 : 1))
+  const keptAs = (w, place) => data.saved.findIndex(s => flat(s.widget) === flat(w) && flat(s.place) === flat(place))
+  function keep() {
+    const { name, ...w } = widget(), place = layoutNow()[name]
+    if (!place) return
+    let title = w.label, n = 2
+    while (data.saved.some(s => s.name === title)) title = `${w.label} ${n++}`
+    save('saved', '', [...data.saved, { name: title, widget: w, place }])
+  }
+  // A button is the same button wherever it is, even if a program has changed its name since.
+  const does = w => JSON.stringify([w.do, w.key, w.open, w.minutes])
+  function bring(s) {
+    const p = data.pages[page], alike = data.widgets.filter(w => s.widget.show ? flat(w) === flat(s.widget) : !w.show && does(w) === does(s.widget))
+    const there = !s.widget.show && alike.find(w => p.widgets.includes(w.name))
+    if (there) { picked = there.name; return draw() }
+    const have = alike.find(w => !p.widgets.includes(w.name)), name = have?.name || free(s.widget.label, data.widgets.map(w => w.name)), { at, ...look } = s.place
+    const [layout, spot] = squeeze(layoutNow(), at, small[s.widget.show] || (s.widget.show ? [2, 1] : [1, 1]))
+    if (!spot) { picked = ''; error = `There is no room for ${s.name}. Remove something first.`; return draw() }
+    error = ''; picked = name
+    if (!have) save('widget', name, s.widget)
+    change({ widgets: [...p.widgets, name], layout: { ...layout, [name]: { ...look, at: spot } } })
+  }
   function pageMiddle() {
     const p = data.pages[page]
     if (!p.widgets) return []
-    const rest = data.widgets.filter(w => !p.widgets.includes(w.name))
+    const rest = data.widgets.filter(w => !p.widgets.includes(w.name)).filter((w, i, all) => all.findIndex(x => flat(x) === flat(w)) === i)
     const add = name => {
       const p = data.pages[page], w = data.widgets.find(w => w.name === name)
       picked = name
@@ -387,7 +412,10 @@
       const have = r.widgets.filter(n => data.widgets.some(w => w.name === n))
       change({ ...r, title: p.title === 'New page' ? r.title : p.title, widgets: have, layout: Object.fromEntries(have.map(n => [n, r.layout[n]])) })
     }, { className: 'chip' })))]
-    return [ready, kinds.map(([title, is]) => {
+    const mine = data.saved.length > 0 && [el('h2', { textContent: 'Saved' }), el('div', { className: 'row' }, data.saved.map((s, i) => el('span', { className: 'saved' },
+      el('button', { type: 'button', className: 'chip', onclick: () => bring(s) }, (s.widget.icon || s.widget.badge) && icon(s.widget.icon || s.widget.badge.d, s.widget.icon ? s.widget.box : s.widget.badge.box), s.name),
+      button('×', () => save('saved', '', data.saved.filter((_, j) => j !== i)), { ariaLabel: `Forget ${s.name}` }))))]
+    return [ready, mine, kinds.map(([title, is]) => {
       const some = rest.filter(is)
       return some.length ? [el('h2', { textContent: title }), el('div', { className: 'row' }, some.map(w => el('button', { type: 'button', className: 'chip', onclick: () => add(w.name) }, w.icon && icon(w.icon, w.box), w.label)))] : []
     }), el('h2', { textContent: 'Your own' }), button('New widget', () => {
@@ -494,7 +522,9 @@
       field('Does', select(kind, [['open', 'Opens'], ['key', 'Presses keys'], ['do', 'Controls'], ['minutes', 'Timer'], ['show', 'Shows']], retype)),
       field({ open: 'Program or website', key: 'Keys', do: 'What', minutes: 'Minutes', show: 'What' }[kind], value), value.found,
       kind !== 'show' ? icons(w.icon, (d, box) => set({ icon: d, box })) : named(w, mine.look || looks?.[0][0] || 'number') && [button(w.badge ? 'Remove the icon' : 'Add an icon', () => w.badge ? set({ badge: undefined }) : set({ badge: { d: data.icons.clock.d, box: data.icons.clock.box } })), w.badge && el('div', { style: 'margin-top: 12px' }, icons(w.badge.d, (d, box) => set({ badge: { d, box } })))],
+      keptAs(w, mine) >= 0 && el('div', { style: 'margin-top: 14px' }, field('Saved as', input(data.saved[keptAs(w, mine)].name, v => { const i = keptAs(widget(), data.pages[page].layout?.[name] || {}); type('saved', '', data.saved.map((s, j) => j === i ? { ...s, name: v } : s)) }))),
       el('div', { className: 'row', style: 'margin-top: 14px' },
+        keptAs(w, mine) < 0 && button('Save for later', keep),
         button('Remove from page', () => { const gone = picked; picked = ''; const p = data.pages[page], { [gone]: _, ...layout } = p.layout || {}; change({ widgets: p.widgets.filter(x => x !== gone), ...p.layout && { layout } }) }),
         button('Delete', () => { if (confirm(`Delete the widget ${widget().label} from every page?`)) { picked = ''; send({ op: 'delete', kind: 'widget', name }) } }))]
   }
@@ -604,8 +634,8 @@
     const p = data.pages[page], w = widget(), s = data.settings
     if (tab === 'Pages') {
       part('strip', [page, data.pages.map(p => [p.file, p.title])], pageStrip)
-      part('middle', [p.file, p.widgets, p.layout, data.widgets.map(({ label, open, key, minutes, with: _, ...w }) => [w, typeof open, typeof key, typeof minutes, p.widgets?.includes(w.name) ? 0 : label])], pageMiddle)
-      part('side', [p.file, w && p.widgets?.includes(picked) ? [picked, typeOf(w), w.do, w.show, w.show === 'zone' && w.with, w.icon, w.badge?.d, p.layout?.[picked]?.look, p.layout?.[picked]?.sep, p.layout?.[picked]?.move, p.layout?.[picked]?.font, p.layout?.[picked]?.digits, p.layout?.[picked]?.align, !!p.layout?.[picked]?.color] : [!!p.layout, p.field, p.widgets?.length]], pageSide)
+      part('middle', [p.file, p.widgets, p.layout, data.saved, data.widgets.map(({ label, open, key, minutes, with: _, ...w }) => [w, typeof open, typeof key, typeof minutes, p.widgets?.includes(w.name) ? 0 : label])], pageMiddle)
+      part('side', [p.file, w && p.widgets?.includes(picked) && keptAs(w, p.layout?.[picked] || {}), w && p.widgets?.includes(picked) ? [picked, typeOf(w), w.do, w.show, w.show === 'zone' && w.with, w.icon, w.badge?.d, p.layout?.[picked]?.look, p.layout?.[picked]?.sep, p.layout?.[picked]?.move, p.layout?.[picked]?.font, p.layout?.[picked]?.digits, p.layout?.[picked]?.align, !!p.layout?.[picked]?.color] : [!!p.layout, p.field, p.widgets?.length]], pageSide)
     } else if (tab === 'Skins') {
       part('strip', [skin, data.skins], skinStrip); part('middle', data.skins[skin].name, skinMiddle); part('side', [skin, data.skins.length, document.activeElement?.closest('#side') ? '' : data.skins[skin].name], skinSide)
     } else if (tab === 'Fonts') {

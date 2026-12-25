@@ -55,10 +55,16 @@ export function builder(dir, projects, restart) {
   const write = (folder, file, data) => fs.writeFileSync(at(folder, file), JSON.stringify(data, null, 2) + '\n')
   const pages = () => list('pages', '.js', '.json')
 
+  const only = (from, keys) => Object.fromEntries(keys.filter(k => from[k] !== undefined).map(k => [k, from[k]]))
+  const WIDGET = ['label', 'box', 'icon', 'do', 'key', 'open', 'minutes', 'show', 'with', 'badge']
+  const saved = () => { const s = json('saved.json'); return Array.isArray(s) ? s : [] }
+
   const actions = {
-    widget(name, w) {
-      const keep = ['label', 'box', 'icon', 'do', 'key', 'open', 'minutes', 'show', 'with', 'badge']
-      write('widgets', safe(name) + '.json', Object.fromEntries(keep.filter(k => w[k] !== undefined).map(k => [k, w[k]])))
+    widget(name, w) { write('widgets', safe(name) + '.json', only(w, WIDGET)) },
+    // Widgets kept for later: what they are, and how they looked on the page they were saved from.
+    saved(_, all) {
+      if (!Array.isArray(all) || !all.every(s => s?.widget && s.place?.at?.length === 4 && s.place.at.every(Number.isInteger))) throw new Error('bad widget')
+      write('.', 'saved.json', all.map(s => ({ name: String(s.name), widget: only(s.widget, WIDGET), place: only(s.place, ['at', 'look', 'color', 'align', 'sep', 'move', 'font', 'digits']) })))
     },
     page(name, p) {
       const widgets = p.widgets.map(safe), page = { title: String(p.title), widgets }
@@ -117,7 +123,7 @@ export function builder(dir, projects, restart) {
 
   // What a change overwrote is kept, so it can be taken back. Typing in one field counts as one change.
   const undone = [], KEPT = [['pages', '.json'], ['widgets', '.json'], ['skins', '.css'], ['languages', '.json']]
-  const texts = () => new Map([...KEPT.flatMap(([folder, ext]) => list(folder, ext).map(f => [folder + '/' + f, read(folder, f)])), ['settings.json', fs.existsSync(at('settings.json')) ? read('settings.json') : '{}']])
+  const texts = () => new Map([...KEPT.flatMap(([folder, ext]) => list(folder, ext).map(f => [folder + '/' + f, read(folder, f)])), ...['settings.json', 'saved.json'].filter(f => fs.existsSync(at(f))).map(f => [f, read(f)])])
   function kept(key, run) {
     const before = texts()
     try { run() } finally {
@@ -143,7 +149,7 @@ export function builder(dir, projects, restart) {
     undo: undone.length, presets: Object.values(json('presets.json')), originals: Object.keys(json('originals.json').pages || {}),
     old: code(dir) !== started, pictures: pictures(dir),
     projects: projects.all(),
-    settings: json('settings.json'), fonts: fonts(dir),
+    settings: json('settings.json'), saved: saved(), fonts: fonts(dir),
     languages: list('languages', '.json').map(f => ({ ...json('languages', f), code: f.slice(0, -5) })),
     pages: arranged(dir, projects).map(file => file.project ? { file: file.file, title: file.title, project: file.project } : file.endsWith('.js') ? { file, title: file.replace(/^\d+-|\.js$/g, '') } : { ...json('pages', file), file }),
     widgets: list('widgets', '.json').map(f => ({ ...json('widgets', f), name: f.slice(0, -5) })),
