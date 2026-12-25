@@ -1,4 +1,6 @@
-# iphone-panel
+# Dotdeck
+
+<img src="docs/logo.svg" alt="Dotdeck" width="420">
 
 An old iPhone as a small desk display for a Windows PC, in a 3D printed stand. A homemade take on the Corsair Xeneon Edge.
 
@@ -55,7 +57,9 @@ Behind the pages there are dots drawn by `lib/field.js` (waves, contour lines, a
 
 Under Shuffle in the builder, skins and backgrounds can change by themselves, each at its own pace, from all of them or only the ones with a heart. A shuffled background is on every page except the projects' own and the pages where you have chosen one yourself, and pages with their own skin keep it.
 
-When the computer or the panel starts, thousands of grains move through a small world, become the time and leave again, and settle as the page and skin you had last: its picture and its clock, dot by dot (`lib/start.js`, drawn with WebGL). There are fifteen ways for them to come and go: a new one each time, one that suits the page's background, or always the same. A tap skips it, and it can be turned off in Settings, where one button also shows them all in a row.
+When the computer or the panel starts, thousands of grains move through a small world, become the time and leave again, and settle as the page and skin you had last: its picture and its clock, dot by dot (`lib/start.js`, drawn with WebGL). There are sixteen ways for them to come and go: a new one each time, one that suits the page's background, or always the same. A tap skips it, and it can be turned off in Settings, where one button also shows them all in a row.
+
+Your own films can be start animations too: drop one in `starts/`, and a few seconds later it is cut to the phone's screen, without sound and black edges, and in the list in Settings. It ends by falling apart into the page. A film in `rests/` plays when the screen goes black because you are away. The finished ones are in `ready/`, where you delete or rename them, and the originals are moved to `done/` (`reels.mjs`, needs [ffmpeg](https://ffmpeg.org)). None of them follow with git.
 
 A new, empty page can start from a ready-made one (`presets.json`).
 

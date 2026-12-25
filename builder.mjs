@@ -80,7 +80,7 @@ export function builder(dir, projects, restart, renamed) {
       write('pages', safe(name) + '.json', page)
     },
     skin(name, css) { fs.writeFileSync(at('skins', named(name) + '.css'), String(css)) },
-    settings(_, s) { write('.', 'settings.json', Object.fromEntries(['language', 'font', 'numbers', 'weight', 'night', 'announce', 'field', 'rest', 'order', 'start', 'sound', 'player', 'hidden', 'skinEvery', 'skinFrom', 'skinLikes', 'backEvery', 'backFrom', 'backLikes'].map(k => [k, String(s[k] ?? '')]))) },
+    settings(_, s) { write('.', 'settings.json', Object.fromEntries(['language', 'font', 'numbers', 'weight', 'night', 'announce', 'field', 'rest', 'order', 'start', 'restFilm', 'sound', 'player', 'hidden', 'skinEvery', 'skinFrom', 'skinLikes', 'backEvery', 'backFrom', 'backLikes'].map(k => [k, String(s[k] ?? '')]))) },
     language(name, l) {
       Intl.getCanonicalLocales(l.locale) // Throws on a code that does not exist, which would stop the clock.
       write('languages', safe(name) + '.json', { name: String(l.name), locale: l.locale, words: l.words })
@@ -172,6 +172,7 @@ export function builder(dir, projects, restart, renamed) {
   const all = () => ({
     undo: undone.length, presets: Object.values(json('presets.json')), originals: Object.keys(json('originals.json').pages || {}),
     old: code(dir) !== started, pictures: pictures(dir), films: (fs.existsSync(at('films')) ? list('films', '.mp4') : []).map(f => f.replace(/\.mp4$/, '')),
+    ...Object.fromEntries(['starts', 'rests'].map(k => [k, (fs.existsSync(at(k, 'ready')) ? list(k + '/ready', '.mp4') : []).map(f => f.slice(0, -4))])),
     projects: projects.all(), claude: json('claude-limit.json'), todo: todos(dir).all().map(t => t.text), private: Object.fromEntries(Object.entries(load(dir, 'private.json', {})).map(([k, v]) => [k, !!v])),
     settings: json('settings.json'), saved: saved(), fonts: fonts(dir),
     languages: list('languages', '.json').map(f => ({ ...json('languages', f), code: f.slice(0, -5) })),

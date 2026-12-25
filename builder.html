@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Panel builder</title>
+<title>Dotdeck</title>
 <style>
   * { box-sizing: border-box; margin: 0; }
   :root { color-scheme: dark; }
@@ -770,7 +770,8 @@
   let played = ''
   // While backgrounds change by themselves, the one you choose is also the one that shows now.
   const everywhere = field => { setting({ field }); if (shuffled) { shuffled = field || 'waves'; pick('back', shuffled); draw() } }
-  const STARTS = ['line', 'rain', 'stars', 'embers', 'sea', 'orbit', 'sound', 'towers', 'cube', 'flip', 'core', 'pixels', 'portal', 'dial', 'snap'].map(x => [x, x[0].toUpperCase() + x.slice(1)])
+  const REELS = () => data.starts.map(f => ['film:' + f, 'Film: ' + f])
+  const STARTS = ['line', 'rain', 'stars', 'embers', 'sea', 'orbit', 'sound', 'towers', 'cube', 'flip', 'core', 'pixels', 'portal', 'dial', 'snap', 'dotdeck'].map(x => [x, x[0].toUpperCase() + x.slice(1)])
   // Shows them all, here and on the phone, one after another.
   let touring = false
   async function showAll() {
@@ -780,9 +781,9 @@
     try { await line; await frame.contentWindow.load(true); tell('all'); await frame.contentWindow.begin('all') } finally { touring = false; draw() }
   }
   async function playStart() {
-    const all = STARTS.map(x => x[0]).filter(x => x !== played), now = data.settings.start || ''
-    played = now === 'page' ? '' : now || all[Math.floor(Math.random() * all.length)]
-    await new Promise(r => setTimeout(r, 250)); fetch('/builder/preview/start/' + played, { method: 'POST' }).catch(() => {}); frame.contentWindow.begin(played || true)
+    const all = (data.settings.start === 'film' ? REELS() : [...STARTS, ...REELS()]).map(x => x[0]).filter(x => x !== played), now = data.settings.start || ''
+    played = now === 'page' ? '' : now !== 'film' && now || all[Math.floor(Math.random() * all.length)]
+    await new Promise(r => setTimeout(r, 250)); fetch('/builder/preview/start/' + encodeURIComponent(played), { method: 'POST' }).catch(() => {}); frame.contentWindow.begin(played || true)
   }
   function settingsMiddle() {
     const s = data.settings, lang = language(), known = data.languages.find(l => l.code === 'en').words
@@ -793,10 +794,11 @@
       field('Red at night', select(s.night || '', [['', 'Never'], ['20-7', '20 to 7'], ['21-7', '21 to 7'], ['22-7', '22 to 7'], ['23-8', '23 to 8'], ['0-24', 'Always']], night => setting({ night }))),
       field('Black screen when you are away', select(s.rest || '', [['5', 'After 5 minutes'], ['', 'After 10 minutes'], ['30', 'After 30 minutes'], ['60', 'After an hour'], ['off', 'Never']], rest => setting({ rest }))),
       field('Announce new projects', select(s.announce || '', [['', 'Yes'], ['off', 'No']], announce => setting({ announce }))),
-      field('Start animation', select(s.start || '', [['', 'A new one each time'], ['page', 'One that suits the page'], ...STARTS, ['off', 'Off']], start => setting({ start }))),
+      field('Start animation', select(s.start || '', [['', 'A new one each time'], ['page', 'One that suits the page'], ...(data.starts.length ? [['film', 'One of my films']] : []), ...STARTS, ...REELS(), ['off', 'Off']], start => setting({ start }))),
+      data.rests.length > 0 && field('Film when it goes black', select(s.restFilm || '', [['', 'A new one each time'], ...data.rests.map(f => [f, f]), ['off', 'Off']], restFilm => setting({ restFilm }))),
       field('Player shows', select(s.player || '', [['', 'Music'], ['browser', 'The browser'], ['last', 'What played last']], player => setting({ player }))),
       field('Sound waves follow', select(s.sound || '', [['', 'Spotify first, then what plays'], ['Aux', 'Sonar Aux'], ['Media', 'Sonar Media'], ['Gaming', 'Sonar Game'], ['Chat', 'Sonar Chat'], ['default', 'The default speakers']], sound => setting({ sound })))),
-      el('div', { className: 'row', style: 'margin-bottom: 14px' }, [button(touring ? 'Stop' : 'Show all animations', showAll), s.start !== 'off' && !touring && button('Show start animation', () => { scrollTo({ top: 0 }); line.then(() => frame.contentWindow.load(true)); line.then(playStart) })].filter(Boolean)),
+      el('div', { className: 'row', style: 'margin-bottom: 14px' }, [button(touring ? 'Stop' : 'Show all animations', showAll), s.start !== 'off' && !touring && button('Show start animation', () => { scrollTo({ top: 0 }); line.then(() => frame.contentWindow.load(true)); line.then(playStart) }), data.rests.length > 0 && s.restFilm !== 'off' && !touring && button('Show rest film', () => { scrollTo({ top: 0 }); const f = 'rest:' + (data.rests.includes(s.restFilm) ? s.restFilm : data.rests[Math.floor(Math.random() * data.rests.length)]); fetch('/builder/preview/start/' + encodeURIComponent(f), { method: 'POST' }).catch(() => {}); frame.contentWindow.begin(f) })].filter(Boolean)),
       el('div', { className: 'row' }, button(words ? 'Close words' : 'Edit words', () => { words = !words; draw() }),
         words && button('Copy language', () => {
           const { code, ...now } = language(), next = free(code, data.languages.map(l => l.code))
@@ -843,7 +845,7 @@
     } else if (tab === 'Projects') {
       part('strip', [project, data.projects.map(p => p.title)], projectStrip); part('middle', data.projects[project] && [data.projects[project].name, data.projects[project].show, s.hidden], projectMiddle); part('side', '', () => [])
     } else {
-      part('strip', '', () => []); part('middle', [s, words, language().code, data.languages.length, touring], settingsMiddle); part('side', '', () => [])
+      part('strip', '', () => []); part('middle', [s, words, language().code, data.languages.length, touring, data.starts, data.rests], settingsMiddle); part('side', '', () => [])
     }
     document.querySelector('main').style.gridTemplateColumns = tab === 'Pages' || tab === 'Skins' ? '' : '1fr'
     preview()

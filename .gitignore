@@ -34,3 +34,7 @@ private.json
 private.json.new
 todo.json
 todo.json.new
+
+# Your own films for the start and the rest
+starts/
+rests/

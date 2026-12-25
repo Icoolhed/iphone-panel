@@ -12,6 +12,7 @@ import playstation from './psn.mjs'
 import claude from './claude.mjs'
 import life from './life.mjs'
 import * as sonar from './sonar.mjs'
+import makeReels from './reels.mjs'
 import { execFile, spawn, spawnSync } from 'node:child_process'
 import net from 'node:net'
 import readline from 'node:readline'
@@ -243,7 +244,7 @@ async function space(name) {
   return s.data
 }
 const LIB = ['buttons.js', 'announce.js', 'field.js', 'start.js', 'look.js']
-const films = () => (fs.existsSync(at('films')) ? list('films', '.mp4') : []).map(f => f.slice(0, -4)), STARTED = Date.now()
+const films = () => (fs.existsSync(at('films')) ? list('films', '.mp4') : []).map(f => f.slice(0, -4)), STARTED = Date.now(), reels = makeReels(dir)
 function config(preview) {
   const settings = { language: 'en', font: '', numbers: '', weight: '', night: '', announce: '', field: '', rest: '', ...json('settings.json', {}) }
   const inUse = new Set([...list('pages', '.json').flatMap(f => Object.values(json('pages/' + f, {}).layout || {}).map(w => w.font)), ...projects.pages(true).flatMap(p => p.fonts), ...list('skins', '.css').flatMap(f => [...read('skins', f).matchAll(/--(?:face|digits):\s*([^;}]+)/g)].map(m => m[1].trim()))])
@@ -251,7 +252,7 @@ function config(preview) {
   return {
     // A change to the panel itself is the only thing that loads it again.
     app: sum(read('index.html') + LIB.map(f => read('lib', f)).join('')),
-    films: films(), settings, fonts: fonts(dir).filter(f => f.id === settings.font || f.id === settings.numbers || inUse.has(f.id)),
+    films: films(), starts: reels.list('starts'), rests: reels.list('rests'), settings, fonts: fonts(dir).filter(f => f.id === settings.font || f.id === settings.numbers || inUse.has(f.id)),
     ...preview && { inter: fonts(dir).find(f => f.id === 'inter')?.faces },
     language: { locale: 'en-GB', words: {}, ...json(`languages/${known ? settings.language : 'en'}.json`, {}) },
     pages: pagesFor(preview).map(file => file.project ? file : file.endsWith('.js') ? { file, title: file.replace(/^\d+-|\.js$/g, ''), v: sum(read('pages', file)) }
@@ -368,6 +369,8 @@ function panel(req, res, preview, what, arg, to, ...more) {
     if (what === 'space' && Object.hasOwn(SPACE, arg)) return space(arg).then(d => { if (d) { res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=600' }); res.end(d) } else send(res, 502, 'text/plain', 'No picture') })
     if (what === 'moon') return media(req, res, at('lib', 'moon.jpg'))
     if (what === 'film' && films().some(f => f + '.mp4' === arg)) return media(req, res, at('films', arg))
+    const reel = (what === 'starts' || what === 'rests') && reels.file(what, decodeURIComponent(arg || ''))
+    if (reel) return media(req, res, reel, true)
     const own = what === 'own' && pictures(dir).find(f => encodeURIComponent(f) === arg)
     if (own) return media(req, res, at('pictures', own))
     if (what === 'config') return send(res, 200, 'application/json', JSON.stringify(config(preview)))
@@ -396,7 +399,7 @@ function panel(req, res, preview, what, arg, to, ...more) {
     keep(); return send(res, 204, 'text/plain')
   }
   // The start animation, on the phone too.
-  if (req.method === 'POST' && what === 'start' && preview && own && /^[a-z]{0,12}$/.test(arg || '')) { tell({ start: arg || true }); return send(res, 204, 'text/plain') }
+  if (req.method === 'POST' && what === 'start' && preview && own && /^([a-z]{0,12}|(film|rest)%3A[^/]{1,300})$/.test(arg || '')) { tell({ start: decodeURIComponent(arg || '') || true }); return send(res, 204, 'text/plain') }
   if (req.method === 'POST' && preview) return send(res, 204, 'text/plain')
   if (req.method === 'POST' && what === 'do' && commands.has(arg)) { act(arg); return send(res, 204, 'text/plain') }
   if (req.method === 'POST' && what === 'level' && /^(100|\d{1,2})$/.test(arg)) { act('level ' + arg); return send(res, 204, 'text/plain') }
