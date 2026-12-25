@@ -71,14 +71,22 @@ setInterval(() => {
   readCpu(); readGpu(); helper.stdin.write('now\n')
 }, 1500)
 
+// Read on every request, so a new file shows up without a restart.
+const folders = { pages: ['.js', 'text/javascript'] }
+const list = folder => fs.readdirSync(path.join(dir, folder)).filter(f => f.endsWith(folders[folder][0])).sort()
+
 const commands = new Set(['play', 'next', 'prev', 'volup', 'voldown', 'mute'])
 http.createServer((req, res) => {
   const [, k, key, what, arg] = new URL(req.url, 'http://x').pathname.split('/')
   const send = (code, type, body) => { res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' }); res.end(body) }
   if (k !== 'k' || key !== KEY) return send(404, 'text/plain', 'Not found')
   if (!what && req.method === 'GET') return send(200, 'text/html; charset=utf-8', fs.readFileSync(path.join(dir, 'index.html')))
-  if (what === 'stats' && req.method === 'GET') { lastSeen = Date.now(); return send(200, 'application/json', JSON.stringify(state)) }
+  if (what === 'stats' && req.method === 'GET') { lastSeen = Date.now(); return send(200, 'application/json', JSON.stringify({ ...state, pages: list('pages') })) }
   if (what === 'do' && req.method === 'POST' && commands.has(arg)) { helper.stdin.write(arg + '\nnow\n'); return send(204, 'text/plain') }
+  if (Object.hasOwn(folders, what) && req.method === 'GET') {
+    const file = list(what).find(f => encodeURIComponent(f) === arg)
+    if (file) return send(200, folders[what][1] + '; charset=utf-8', fs.readFileSync(path.join(dir, what, file)))
+  }
   send(404, 'text/plain', 'Not found')
 }).listen(PORT, HOST, () => {
   const ip = Object.entries(os.networkInterfaces()).flatMap(([n, a]) => a.map(x => ({ n, ...x })))
