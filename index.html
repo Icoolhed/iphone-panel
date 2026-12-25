@@ -9,11 +9,11 @@
 <title>Panel</title>
 <style>
   * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
-  html, body { height: 100%; background: #000; color: #ececec; overflow: hidden; touch-action: manipulation;
+  html, body { height: 100%; background: #000; color: #ececec; overflow: hidden; touch-action: none;
     font: 17px/1.25 -apple-system, "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; }
   #view { height: 100%; transition: transform 2s, opacity .8s; }
   .off #view { opacity: 0; pointer-events: none; }
-  #track { height: 100%; display: flex; }
+  #track { height: 100%; display: flex; transition: transform .3s; }
   .page { flex: 0 0 100%; height: 100%; }
 </style>
 <div id="view"><div id="track"></div></div>
@@ -44,6 +44,19 @@
     document.body.classList.toggle('off', Date.now() - lastOk > 15000)
     setTimeout(load, 1500)
   }
+  // Swipes. They only count when they start mid-screen, away from the iPhone's edge gestures.
+  let page = 0, from
+  addEventListener('pointerdown', e => { from = e.isPrimary ? { x: e.clientX, y: e.clientY } : null })
+  addEventListener('pointercancel', () => { from = null })
+  addEventListener('pointerup', e => {
+    if (!from || !e.isPrimary) return
+    const dx = e.clientX - from.x, dy = e.clientY - from.y
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) {
+      page = Math.max(0, Math.min($('track').children.length - 1, page - Math.sign(dx)))
+      $('track').style.transform = `translateX(${-100 * page}%)`
+    }
+    from = null
+  })
   addEventListener('click', e => {
     const b = e.target.closest('[data-do]')
     if (b) fetch(`${base}/do/${b.dataset.do}`, { method: 'POST' }).catch(() => {})
