@@ -149,10 +149,32 @@ function Read-Art($thumbnail) {
   try { $s.CopyTo($m); [Convert]::ToBase64String($m.ToArray()) } finally { $s.Dispose() }
 }
 $keys = @{ volup = 0xAF; voldown = 0xAE; play = 0xB3; next = 0xB0; prev = 0xB1 }
+# Which player to show and steer: '' is a music program, 'browser' is the others, and 'last' the one that started last.
+$player = ''; $began = @{}; $on = @{}
+$music = 'spotify|tidal|apple.?music|itunes|zunemusic|deezer|foobar|musicbee|winamp|aimp|amazon.?music|qobuz'
+function Test-Playing($s) { ([string]$s.GetPlaybackInfo().PlaybackStatus) -eq 'Playing' }
+function Get-Player {
+  $all = @($mgr.GetSessions())
+  foreach ($s in $all) { $id = $s.SourceAppUserModelId; $now = Test-Playing $s; if ($now -and -not $on[$id]) { $began[$id] = [DateTime]::Now }; $on[$id] = $now }
+  if ($player -eq 'browser') { $all = @($all | Where-Object { $_.SourceAppUserModelId -notmatch $music }) }
+  elseif ($player -ne 'last') { $all = @($all | Where-Object { $_.SourceAppUserModelId -match $music }) }
+  elseif (-not $began.Count) { return $mgr.GetCurrentSession() }
+  $all | Sort-Object { [int][bool]$on[$_.SourceAppUserModelId] }, { if ($began[$_.SourceAppUserModelId]) { $began[$_.SourceAppUserModelId] } else { [DateTime]::MinValue } } -Descending | Select-Object -First 1
+}
 while ($null -ne ($line = [Console]::In.ReadLine())) {
   $out = @{ title = ''; artist = ''; playing = $false }
   try {
-    if ($keys.ContainsKey($line)) {
+    if ($line -match '^(play|next|prev)(?: (.+))?$') {
+      # The buttons steer the player that is shown, not the one Windows would choose.
+      $out.command = $true; $do = $Matches[1]; $id = $Matches[2]
+      $s = $mgr.GetSessions() | Where-Object { $_.SourceAppUserModelId -eq $id } | Select-Object -First 1
+      if (-not $s) { $s = Get-Player }
+      if ($s) { [void](Wait-Op $(switch ($do) { play { $s.TryTogglePlayPauseAsync() } next { $s.TrySkipNextAsync() } prev { $s.TrySkipPreviousAsync() } }) ([bool])) }
+      elseif ($do -eq 'play' -and $player -ne 'browser') { Start-Process 'spotify:'; $out.starting = $true }
+    } elseif ($line -eq 'begin') { $out.command = $true; $s = Get-Player
+      if ($s -and -not (Test-Playing $s)) { [void](Wait-Op ($s.TryPlayAsync()) ([bool])) }
+    } elseif ($line -match '^player ?(\w*)$') { $out.command = $true; $player = $Matches[1]
+    } elseif ($keys.ContainsKey($line)) {
       $out.command = $true
       [Panel.Keys]::keybd_event($keys[$line], 0, 1, [UIntPtr]::Zero)
       [Panel.Keys]::keybd_event($keys[$line], 0, 3, [UIntPtr]::Zero)
@@ -180,10 +202,10 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         if (-not $net -or $net.OperationalStatus -ne 'Up') { $net = [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | Where-Object { $_.OperationalStatus -eq 'Up' -and ($_.GetIPProperties().GatewayAddresses | Where-Object { $_.Address.ToString() -ne '0.0.0.0' }) } | Select-Object -First 1 }
         if ($net) { $n = $net.GetIPv4Statistics(); $out.bytesIn = $n.BytesReceived; $out.bytesOut = $n.BytesSent }
       } catch { $net = $null }
-      $s = $mgr.GetCurrentSession()
+      $s = Get-Player
       if ($s) {
         $p = Wait-Op ($s.TryGetMediaPropertiesAsync()) $propType
-        $out.title = [string]$p.Title; $out.artist = [string]$p.Artist
+        $out.source = $s.SourceAppUserModelId; $out.title = [string]$p.Title; $out.artist = [string]$p.Artist
         # The first cover after a track change can still be the old one, so it is read a few times.
         $track = $out.title + '|' + $out.artist
         if ($track -ne $artTrack) { $artTrack = $track; $artTries = 0 }

@@ -80,6 +80,7 @@ function start(use) {
     try {
       const m = JSON.parse(line)
       if (m.error) console.error('media:', m.error)
+      else if (m.starting) begin()
       else if (!m.command) {
         // The cover is only sent when it may have changed. The panel fetches it by its id.
         const { art: cover, bytesIn, bytesOut, ...media } = m
@@ -93,9 +94,19 @@ function start(use) {
   use(helper)
 }
 start(h => { helper = h }); start(h => { hands = h })
+// The music program was not open. It is asked to play when it has started.
+function begin() {
+  let left = 15; const timer = setInterval(() => { if (!left-- || state.media.playing) return clearInterval(timer); hands.stdin.write('begin\n'); helper.stdin.write('now\n') }, 1000)
+}
+// Both helpers know which player you want to see.
+const tuned = new WeakMap()
+function tune() {
+  const player = String(json('settings.json', {}).player || '').replace(/\W/g, '')
+  for (const h of [helper, hands]) if (tuned.get(h) !== player) { tuned.set(h, player); h.stdin.write(`player ${player}\n`) }
+}
 // Players need a moment before they tell that something changed.
 function act(line) {
-  hands.stdin.write(line + '\n')
+  tune(); hands.stdin.write((/^(play|next|prev)$/.test(line) && state.media.source ? `${line} ${state.media.source}` : line) + '\n')
   for (const ms of [60, 250, 600, 1200]) setTimeout(() => helper.stdin.write('now\n'), ms)
   // A program takes a while to show its window.
   if (line.startsWith('open ')) for (const ms of [300, 700, 1200, 2000, 3500, 5500, 7500]) setTimeout(() => hands.stdin.write('front\n'), ms)
@@ -104,7 +115,7 @@ function act(line) {
 // Reads the computer only while a panel is open.
 setInterval(() => {
   if (Date.now() - lastSeen > 10000) return
-  readCpu(); readGpu(); remember(); helper.stdin.write('now\n')
+  tune(); readCpu(); readGpu(); remember(); helper.stdin.write('now\n')
 }, 1500)
 let reading = false
 setInterval(async () => {
@@ -194,7 +205,7 @@ const builder = makeBuilder(dir, projects, () => {
   for (const h of [helper, hands]) { h.removeAllListeners('exit'); h.kill() }
   server.close(() => { spawn(process.execPath, process.argv.slice(1), { cwd: process.cwd(), env: process.env, detached: true, windowsHide: true, stdio: 'ignore' }).unref(); process.exit() })
   setTimeout(() => server.closeAllConnections(), 200)
-})
+}, (from, to) => renamed(from, to))
 
 // Everything the panel shows is read from these files on every request, so changes show up by themselves.
 const at = (...p) => path.join(dir, ...p)
@@ -203,14 +214,16 @@ const list = (folder, ...ext) => fs.readdirSync(at(folder)).filter(f => ext.incl
 function json(file, broken) { try { return JSON.parse(read(file)) } catch { return broken } }
 const sum = data => createHash('sha1').update(data).digest('hex').slice(0, 10)
 // The sound is only listened to while a page shows it.
-let ear
+let ear, hearing
+// Which of the computer's sounds to listen to. Nothing means the music first.
+function hear() { const from = String(json('settings.json', {}).sound || '').replace(/[^a-z]/gi, ''); if (ear && (ear !== hearing?.ear || from !== hearing.from)) { hearing = { ear, from }; ear.stdin.write(from + '\n') } }
 const ears = new Set()
 function listen(req, res) {
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' }); res.write('\n'); ears.add(res)
   res.on('close', () => { ears.delete(res); setTimeout(() => { if (!ears.size) { ear?.stdin.end(); ear = null } }, 3000) })
   if (ear) return
   const mine = ear = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(dir, 'sound.ps1')], { windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'] })
-  ear.stdin.on('error', () => {})
+  ear.stdin.on('error', () => {}); hear()
   readline.createInterface({ input: ear.stdout }).on('line', line => { if (/^[0-9a-f]{48}$/.test(line)) for (const r of ears) if (r.writableLength < 2000) r.write(`data: ${line}\n\n`) })
   ear.on('exit', () => { if (ear === mine) { ear = null; for (const r of ears) r.end() } })
 }
@@ -237,7 +250,7 @@ function config(preview) {
     films: films(), settings, fonts: fonts(dir).filter(f => f.id === settings.font || f.id === settings.numbers || inUse.has(f.id)),
     ...preview && { inter: fonts(dir).find(f => f.id === 'inter')?.faces },
     language: { locale: 'en-GB', words: {}, ...json(`languages/${known ? settings.language : 'en'}.json`, {}) },
-    pages: arranged(dir, projects, preview).map(file => file.project ? file : file.endsWith('.js') ? { file, title: file.replace(/^\d+-|\.js$/g, ''), v: sum(read('pages', file)) }
+    pages: pagesFor(preview).map(file => file.project ? file : file.endsWith('.js') ? { file, title: file.replace(/^\d+-|\.js$/g, ''), v: sum(read('pages', file)) }
       : { title: 'Broken: ' + file, widgets: [], ...json('pages/' + file, {}), file }),
     skins: list('skins', '.css').map(file => ({ file, css: read('skins', file) })),
     widgets: [...list('widgets', '.json').map(f => ({ label: 'Error in ' + f, ...json('widgets/' + f), name: f.slice(0, -5) })), ...projects.widgets()],
@@ -245,7 +258,7 @@ function config(preview) {
 }
 // What is shown right now. The phone and the builder both say when they change it, and both follow, so they always show the same.
 const last = (() => { try { return JSON.parse(read('look.json')) } catch { return {} } })()
-const look = { n: Date.now(), page: '', skin: '', back: String(last.back || '') }, slots = last.slots || {}, watching = new Set()
+const look = { n: Date.now(), page: '', skin: '', back: String(last.back || ''), own: last.own || {} }, slots = last.slots || {}, watching = new Set()
 const tell = data => { for (const r of watching) r.write(`data: ${JSON.stringify(data)}\n\n`) }
 function show(changes) { Object.assign(look, changes); look.n++; tell(look) }
 function watch(req, res) {
@@ -253,7 +266,12 @@ function watch(req, res) {
   res.write(`data: ${JSON.stringify(look)}\n\n`); watching.add(res); res.on('close', () => watching.delete(res)); res.on('error', () => {})
 }
 setInterval(() => { for (const r of watching) r.write(':\n\n') }, 20000)
-const shownPages = () => arranged(dir, projects).map(p => p.file || p)
+// Hidden pages are only seen in the builder. If all are hidden, all are shown.
+function pagesFor(preview) {
+  const all = arranged(dir, projects, preview), hidden = String(json('settings.json', {}).hidden || '').split('|'), left = all.filter(p => !hidden.includes(p))
+  return preview || !left.length ? all : left
+}
+const shownPages = () => pagesFor(false).map(p => p.file || p), allPages = () => pagesFor(true).map(p => p.file || p)
 
 // Shuffle: skins and backgrounds change by themselves, each at its own pace and from its own favorites. All in a pool are shown before one comes again.
 const POOLS = { skin: () => list('skins', '.css'), back: () => ['waves', 'lines', 'planet', 'sound', 'cover', 'earth', 'sun', ...films(), ...pictures(dir).map(f => 'own:' + f)] }, bags = {}
@@ -261,18 +279,25 @@ function pool(kind, s) {
   const all = POOLS[kind](), likes = String(s[kind + 'Likes'] || '').split('|')
   return s[kind + 'From'] === 'likes' ? all.filter(x => likes.includes(x)) : all
 }
-function another(kind, s) {
+function another(kind, s, asked) {
   const from = pool(kind, s); let bag = (bags[kind] || []).filter(x => from.includes(x) && x !== look[kind])
   if (!bag.length) bag = from.filter(x => x !== look[kind]).map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1])
   const next = bag.pop(); bags[kind] = bag
-  if (next) show({ [kind]: next })
+  if (next) put(kind, next, asked)
 }
-const keep = () => { try { fs.writeFileSync(at('look.json'), JSON.stringify({ back: look.back, slots })) } catch {} }
+// A page may have a skin of its own. Then that is the one you change on it, and shuffle leaves it alone.
+const put = (kind, x, asked) => show(asked && kind === 'skin' && look.own[look.page] ? { own: { ...look.own, [look.page]: x } } : { [kind]: x })
+function renamed(from, to) {
+  const now = f => f === from + '.css' ? to + '.css' : f
+  show({ skin: now(look.skin), own: Object.fromEntries(Object.entries(look.own).map(([p, f]) => [p, now(f)])) }); keep()
+}
+const keep = () => { try { fs.writeFileSync(at('look.json'), JSON.stringify({ back: look.back, own: look.own, slots })) } catch {} }
 function shuffle() {
   if (!watching.size) return // Nobody sees it.
   let s; try { s = JSON.parse(read('settings.json')) } catch { return }
   if (look.page && !shownPages().includes(look.page)) show({ page: '' }) // A page that is gone. The phone says where it went.
-  const before = JSON.stringify([look.back, slots])
+  const before = JSON.stringify([look.back, slots, look.own]), files = allPages(), gone = Object.keys(look.own).filter(p => !files.includes(p))
+  if (gone.length) show({ own: Object.fromEntries(Object.entries(look.own).filter(([p]) => !gone.includes(p))) })
   for (const kind of ['skin', 'back']) {
     const every = Number(s[kind + 'Every']) || 0
     if (!every) { delete slots[kind]; if (kind === 'back' && look.back && s.backEvery !== 'hand') show({ back: '' }); continue }
@@ -280,7 +305,7 @@ function shuffle() {
     if (slots[kind] === slot && (kind === 'skin' || !look.back || pool(kind, s).includes(look.back)) || !look.page) continue
     slots[kind] = slot; another(kind, s)
   }
-  if (JSON.stringify([look.back, slots]) !== before) keep()
+  if (JSON.stringify([look.back, slots, look.own]) !== before) keep()
 }
 setInterval(shuffle, 2000)
 
@@ -352,18 +377,22 @@ function panel(req, res, preview, what, arg, to, ...more) {
   if (req.method === 'POST' && what === 'look' && own) {
     let body = ''; req.setEncoding('utf8'); req.on('data', d => { body += d; if (body.length > 2000) req.destroy() })
     return req.on('end', () => {
-      let page, skin; try { ({ page, skin } = JSON.parse(body)) } catch {}
-      if (!shownPages().includes(page) || !list('skins', '.css').includes(skin)) return send(res, 409, 'text/plain', 'Not here')
-      if (page !== look.page || skin !== look.skin) show({ page, skin })
+      let page, skin, own; try { ({ page, skin, own } = JSON.parse(body)) } catch {}
+      const all = allPages(), skins = list('skins', '.css'), given = Object.entries(own || {})
+      if (!shownPages().includes(page) || !skins.includes(skin) || !given.every(([p, f]) => all.includes(p) && (!f || skins.includes(f)))) return send(res, 409, 'text/plain', 'Not here')
+      if (page !== look.page || skin !== look.skin || given.length) show({ page, skin, own: Object.fromEntries(Object.entries({ ...look.own, ...own }).filter(([, f]) => f)) })
+      if (given.length) keep()
       send(res, 200, 'application/json', JSON.stringify(look))
     })
   }
   // The builder picks a skin or a background, or with nothing after it, another one from the pool.
   if (req.method === 'POST' && what === 'pick' && preview && own && Object.hasOwn(POOLS, arg)) {
     const x = decodeURIComponent(to || '')
-    if (!x) another(arg, json('settings.json', {})); else if (POOLS[arg]().includes(x)) show({ [arg]: x })
+    if (!x) another(arg, json('settings.json', {}), true); else if (POOLS[arg]().includes(x)) put(arg, x, true)
     keep(); return send(res, 204, 'text/plain')
   }
+  // The start animation, on the phone too.
+  if (req.method === 'POST' && what === 'start' && preview && own && /^[a-z]{0,12}$/.test(arg || '')) { tell({ start: arg || true }); return send(res, 204, 'text/plain') }
   if (req.method === 'POST' && preview) return send(res, 204, 'text/plain')
   if (req.method === 'POST' && what === 'do' && commands.has(arg)) { act(arg); return send(res, 204, 'text/plain') }
   if (req.method === 'POST' && what === 'level' && /^(100|\d{1,2})$/.test(arg)) { act('level ' + arg); return send(res, 204, 'text/plain') }
@@ -376,7 +405,7 @@ const server = http.createServer((req, res) => {
   const [, first, second, ...rest] = new URL(req.url, 'http://x').pathname.split('/')
   if (first === 'k' && second === KEY) return panel(req, res, false, ...rest)
   // What the builder saves is on the phone at once.
-  if (first === 'builder' && second === 'api' && req.method === 'POST') res.on('finish', () => { delete versions.false; delete versions.true; shuffle(); tell({}) })
+  if (first === 'builder' && second === 'api' && req.method === 'POST') res.on('finish', () => { delete versions.false; delete versions.true; shuffle(); tell({}); hear(); tune(); helper.stdin.write('now\n') })
   if (first === 'builder' && local(req)) return second === 'preview' ? panel(req, res, true, ...rest) : (delete versions.true, builder(req, res, second))
   send(res, 404, 'text/plain', 'Not found')
 }).listen(PORT, HOST, () => {

@@ -43,7 +43,7 @@ const FONT = /^[a-z0-9][a-z0-9-]*\.(woff2?|ttf|otf)$/i
 // The server's own code is read when it starts. If it has changed since, the builder offers a restart.
 const code = dir => fs.readdirSync(dir).filter(f => f.endsWith('.mjs')).sort().map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join()
 
-export function builder(dir, projects, restart) {
+export function builder(dir, projects, restart, renamed) {
   const started = code(dir)
   const at = (...p) => path.join(dir, ...p)
   const read = (...p) => fs.readFileSync(at(...p), 'utf8').replace(/^\uFEFF/, '')
@@ -79,7 +79,7 @@ export function builder(dir, projects, restart) {
       write('pages', safe(name) + '.json', page)
     },
     skin(name, css) { fs.writeFileSync(at('skins', named(name) + '.css'), String(css)) },
-    settings(_, s) { write('.', 'settings.json', Object.fromEntries(['language', 'font', 'numbers', 'weight', 'night', 'announce', 'field', 'rest', 'order', 'start', 'skinEvery', 'skinFrom', 'skinLikes', 'backEvery', 'backFrom', 'backLikes'].map(k => [k, String(s[k] ?? '')]))) },
+    settings(_, s) { write('.', 'settings.json', Object.fromEntries(['language', 'font', 'numbers', 'weight', 'night', 'announce', 'field', 'rest', 'order', 'start', 'sound', 'player', 'hidden', 'skinEvery', 'skinFrom', 'skinLikes', 'backEvery', 'backFrom', 'backLikes'].map(k => [k, String(s[k] ?? '')]))) },
     language(name, l) {
       Intl.getCanonicalLocales(l.locale) // Throws on a code that does not exist, which would stop the clock.
       write('languages', safe(name) + '.json', { name: String(l.name), locale: l.locale, words: l.words })
@@ -121,6 +121,7 @@ export function builder(dir, projects, restart) {
   function rename(name, to) {
     if (list('skins', '.css').some(f => f.toLowerCase() === to.toLowerCase() + '.css') && to.toLowerCase() !== name.toLowerCase()) throw new Error('That name is taken')
     fs.renameSync(at('skins', named(name) + '.css'), at('skins', named(to) + '.css'))
+    renamed(name, to)
     const s = json('settings.json'), likes = String(s.skinLikes || '').split('|')
     if (likes.includes(name + '.css')) write('.', 'settings.json', { ...s, skinLikes: likes.map(x => (x === name + '.css' ? to + '.css' : x)).join('|') })
   }

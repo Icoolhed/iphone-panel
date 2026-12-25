@@ -18,6 +18,7 @@
   iframe { position: absolute; top: 0; left: 0; width: 844px; height: 390px; border: 0; transform-origin: 0 0; }
   #ghost { position: absolute; border: 2px solid #fff; border-radius: 8px; background: #ffffff1c; pointer-events: none; } #ghost.no { border-color: #ff5a50; background: #ff5a5022; } #ghost[hidden] { display: none; }
   .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .eye { display: inline-block; width: 15px; height: 15px; margin: 0 -4px 0 7px; vertical-align: -2px; opacity: .3; } .eye:hover { opacity: 1; } .eye svg { width: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; pointer-events: none; } #strip button.off { color: #77777c; } #strip button.off .eye { opacity: .8; }
   #strip { margin: 14px 0 22px; } #strip button { touch-action: none; } #strip [data-page] { user-select: none; -webkit-user-select: none; } #strip.pulling button { transition: transform .16s; cursor: grabbing; } #strip.pulling .held { transition: none; position: relative; z-index: 2; box-shadow: 0 6px 18px #000; }
   .cols { display: grid; grid-template-columns: 1fr 260px; gap: 32px; align-items: start; }
   h2 { font-size: 13px; font-weight: 400; color: #8d8d92; margin: 16px 0 6px; } h2:first-child { margin-top: 0; }
@@ -87,7 +88,7 @@
   // Makes a change here the way the server will make it in the files.
   function here({ op, kind, name, data: value }) {
     if (op === 'undo' || op === 'reset') return
-    if (op === 'rename') { data.skins.find(s => s.name === name).name = value; return }
+    if (op === 'rename') { data.skins.find(s => s.name === name).name = value; const now = f => f === name + '.css' ? value + '.css' : f; common = now(common); own = Object.fromEntries(Object.entries(own).map(([p, f]) => [p, now(f)])); return }
     const put = (list, key, id, item) => { const i = list.findIndex(x => x[key] === id); if (i < 0) list.push(item); else list[i] = item; if (list !== data.pages) list.sort((a, b) => a[key] < b[key] ? -1 : 1) }
     if (op === 'order') {
       data.pages = value.map(f => data.pages.find(p => p.file === f)); data.settings.order = value.join()
@@ -156,7 +157,7 @@
   let shown = ''
   function preview() {
     const file = tab === 'Projects' && data.projects[project] ? 'project:' + data.projects[project].name : data.pages[page]?.file
-    const hash = `page=${encodeURIComponent(file)}&skin=${encodeURIComponent((data.skins[skin]?.name || '') + '.css')}&back=${encodeURIComponent(shuffled)}`
+    const hash = `page=${encodeURIComponent(file)}&skin=${encodeURIComponent(common)}&own=${encodeURIComponent(JSON.stringify(own))}&back=${encodeURIComponent(shuffled)}`
     if (shown && hash !== shown) link?.tell()
     if (hash !== shown) { if (shown) frame.contentWindow.location.replace('/builder/preview#' + hash); else frame.src = '/builder/preview#' + hash }
     shown = hash
@@ -165,9 +166,33 @@
   const inside = () => frame.contentDocument
   // The phone and the builder show the same. What one of them changes, the other follows.
   let link, shuffled = '', fetched = 0
+  // One skin is for all pages, and a page may have its own instead. What you choose goes to the page you see if it has its own.
+  let common = '', own = {}
+  const skinAt = file => data.skins.findIndex(s => s.name + '.css' === file), alone = file => skinAt(own[file]) >= 0
+  function wearing() {
+    if (skinAt(common) < 0) common = data.skins[Math.min(skin, data.skins.length - 1)].name + '.css'
+    const file = data.pages[page]?.file; return skinAt(alone(file) ? own[file] : common)
+  }
+  function choose(skinFile, mine = alone(data.pages[page]?.file)) {
+    if (mine) keepTo(skinFile); else { common = skinFile; draw() }
+  }
+  // Gives the page a skin of its own, or with nothing the same as the others.
+  function keepTo(skinFile) {
+    const file = data.pages[page].file, { [file]: _, ...rest } = own
+    own = skinFile ? { ...own, [file]: skinFile } : rest; draw(); link?.tell({ [file]: skinFile })
+  }
+  let phoneAt = '', hid = -9999
+  const hidden = () => String(data.settings.hidden || '').split('|').filter(Boolean)
+  function hide(file) {
+    const now = hidden(), on = now.includes(file); if (!on && data.pages.filter(p => !now.includes(p.file)).length < 2) return // One is always left.
+    if (!on && data.pages[page]?.file === file) hid = performance.now()
+    setting({ hidden: (on ? now.filter(f => f !== file) : [...now, file]).join('|') })
+  }
   const mine = () => {
     const file = tab === 'Projects' && data.projects[project] ? 'project:' + data.projects[project].name : data.pages[page]?.file
-    return data.pages.some(p => p.file === file) && { page: file, skin: data.skins[skin].name + '.css', back: shuffled } // A project that is hidden is only seen here.
+    // A page that is hidden is only seen here. The phone stays where it is, but gets the colors.
+    if (data.pages.some(p => p.file === file) && !hidden().includes(file)) phoneAt = file
+    return !!phoneAt && { page: phoneAt, skin: common, own, back: shuffled }
   }
   function goTo(i) {
     page = i; picked = ''
@@ -176,14 +201,15 @@
   }
   function follow(l) {
     if (pulling || held || typed.size || waiting) return
-    const i = data.pages.findIndex(p => p.file === l.page), s = data.skins.findIndex(x => x.name + '.css' === l.skin)
+    const i = data.pages.findIndex(p => p.file === l.page), s = skinAt(l.skin), next = skinAt(l.own?.[l.page]) < 0 ? s : skinAt(l.own[l.page])
     if (i < 0 || s < 0) {
       if (Date.now() - fetched > 3000) { fetched = Date.now(); fetch('/builder/api').then(r => r.json()).then(d => { if (waiting || typed.size) return; const open = data.pages[page]?.file; data = d; page = Math.max(0, d.pages.findIndex(p => p.file === open)) }).catch(() => {}) }
       return
     }
-    if (s !== skin && tab === 'Skins') { document.activeElement?.blur?.(); if (waiting) return } // A name you were typing is saved on the right skin.
-    skin = s; shuffled = l.back
-    if (mine()?.page !== l.page) goTo(i)
+    if (next !== skin && tab === 'Skins') { document.activeElement?.blur?.(); if (waiting) return } // A name you were typing is saved on the right skin.
+    common = l.skin; own = l.own || {}; shuffled = l.back
+    const away = hidden().includes(data.pages[page]?.file) && performance.now() - hid < 4000 // The phone left the page because you hid it. You stay.
+    if (mine()?.page !== l.page) { if (away) { phoneAt = l.page; hid = -9999 } else goTo(i) }
     draw()
   }
   function mark() {
@@ -334,7 +360,7 @@
       const i = data.pages.findIndex(p => p.file === e.detail)
       if (i >= 0 && i !== page) { goTo(i); draw() }
     })
-    win.addEventListener('worn', e => { const i = data.skins.findIndex(s => s.name + '.css' === e.detail); if (i >= 0 && i !== skin) { skin = i; draw() } })
+    win.addEventListener('worn', e => { const i = skinAt(e.detail); if (i >= 0 && i !== skin) choose(e.detail) })
     mark()
   })
   // Arrow keys move the picked widget, and with Shift they resize it.
@@ -396,6 +422,10 @@
   function pageStrip() {
     return [data.pages.map((p, i) => {
       const b = button(p.title, () => { if (performance.now() - (b.pulled || -999) > 200) { page = i; picked = ''; draw() } }, { className: i === page ? 'on' : '' })
+      if (!p.project) {
+        const off = hidden().includes(p.file), eye = el('i', { className: 'eye', title: off ? 'Show on the phone' : 'Hide on the phone', innerHTML: `<svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.500 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>${off ? '<path d="M4 20 20 4"/>' : ''}</svg>`, onclick: e => { e.stopPropagation(); hide(p.file) }, onpointerdown: e => e.stopPropagation() })
+        b.append(eye); b.classList.toggle('off', off)
+      }
       b.dataset.page = '1'; b.onpointerdown = e => pull(b, i, e); b.ondragstart = e => e.preventDefault()
       return b
     }), button('+', () => {
@@ -524,6 +554,8 @@
     if (!w || !p.widgets.includes(picked)) return [
       field('Page name', input(p.title, title => { const { file, ...now } = data.pages[page]; type('page', bare(file), { ...now, title }) })),
       field('Background', select(p.field || '', [['', 'Same as the others'], ['waves', 'Waves'], ...BACKS()], v => change({ field: v || undefined }))), addPicture(f => change({ field: 'own:' + f })),
+      field('Colors', select(alone(p.file) ? own[p.file] : '', [['', 'Same as the others'], ...data.skins.map(s => [s.name + '.css', plain(s.name)])], keepTo)),
+      field('On the phone', select(hidden().includes(p.file) ? 'off' : '', [['', 'Shown'], ['off', 'Hidden']], () => hide(p.file))),
       p.layout && button('Arrange by itself', () => change({ layout: undefined }), { disabled: p.widgets.length > 8 }), ' ',
       data.originals?.includes(plain(bare(p.file))) && button('Reset page', () => send({ op: 'reset', name: bare(data.pages[page].file) })), ' ',
       button('Delete page', () => confirm(`Delete the page ${data.pages[page].title}?`) && send({ op: 'delete', kind: 'page', name: bare(data.pages[page].file) }))]
@@ -604,20 +636,21 @@
   function skinStrip() {
     return [data.skins.map((s, i) => {
       const sample = el('i', { textContent: '12' }); sample.style.cssText = `background: ${colorIn(s.css, 'bg')}; color: ${colorIn(s.css, 'text')}; border-color: ${colorIn(s.css, 'line')}; box-shadow: 0 0 0 1px #444`
-      return el('button', { type: 'button', className: 'swatch' + (i === skin ? ' on' : ''), onclick: () => { clearTimeout(renaming); skin = i; draw() } }, sample, plain(s.name))
-    }), button('Surprise me', () => made('Surprise', chance())), button('New skin', () => made(plain(data.skins[skin].name), data.skins[skin].css))]
+      return el('button', { type: 'button', className: 'swatch' + (i === skin ? ' on' : ''), onclick: () => { clearTimeout(renaming); choose(s.name + '.css') } }, sample, plain(s.name))
+    }), onlyHere(), button('Surprise me', () => made('Surprise', chance())), button('New skin', () => made(plain(data.skins[skin].name), data.skins[skin].css))]
   }
+  const onlyHere = () => { const p = data.pages[page], on = alone(p?.file); return p && !p.project && button('Only on ' + p.title, () => keepTo(on ? '' : data.skins[skin].name + '.css'), { className: on ? 'on' : '', ariaPressed: on }) }
   function made(from, css) {
       const s = { css }, root = from.replace(/ \d+$/, ''), nr = Math.max(...data.skins.map(x => parseInt(x.name) || 0)) + 1
       let n = 2; while (data.skins.some(x => plain(x.name).toLowerCase() === `${root} ${n}`.toLowerCase())) n++
       const name = `${String(nr).padStart(2, '0')}-${root} ${n}`
-      here({ op: 'save', kind: 'skin', name, data: s.css }); skin = data.skins.findIndex(x => x.name === name); save('skin', name, s.css)
+      here({ op: 'save', kind: 'skin', name, data: s.css }); choose(name + '.css'); save('skin', name, s.css)
   }
   function skinMiddle() {
     const s = data.skins[skin], has = key => inSkin(s.css, key), now = () => data.skins[skin]
     const set = changes => save('skin', now().name, cut(now().css, changes))
     const color = ([key, title, like]) => field(title, input(colorIn(s.css, find(key).test(s.css) || !like ? key : like), v => {
-      const css = cut(now().css, key === 'hot' ? { hot: v, 'hot-text': v } : { [key]: v }), style = inside()?.getElementById('skin'); if (style) style.textContent = css // Shows before it is saved.
+      const css = cut(now().css, key === 'hot' ? { hot: v, 'hot-text': v } : { [key]: v }); frame.contentWindow.tryOn?.(now().name + '.css', css) // Shows before it is saved.
       type('skin', now().name, css)
     }, { type: 'color' }))
     const fonts = (key, title) => field(title, select(has(key), [['', 'Same as in Fonts'], ...data.fonts.map(f => [f.id, `${f.group}: ${f.name}`])], v => set({ [key]: v })))
@@ -692,7 +725,7 @@
       const now = likes(kind); setting({ [kind + 'Likes']: (now.includes(x) ? now.filter(y => y !== x) : [...now, x]).join('|') })
     } })
     const all = el('div', { className: 'tile' }, el('button', { type: 'button', className: 'see', onclick: () => {
-      if (kind === 'skin') { skin = data.skins.findIndex(s => s.name + '.css' === x); return draw() }
+      if (kind === 'skin') return choose(x)
       if (!data.settings.backEvery) setting({ backEvery: 'hand' })
       shuffled = x; pick(kind, x); draw()
     } }, picture(), el('small', { textContent: title })), heart)
@@ -717,6 +750,13 @@
     return [half('skin', 'Colors', [['', 'Do not change']], data.skins.map(x => tile('skin', x.name + '.css', plain(x.name), () => skinSample(x.css)))),
       half('back', 'Backgrounds', [['', 'Each page has its own'], ['hand', 'The one I pick']], backs().map(([f, title, picture]) => tile('back', f, title, picture)))]
   }
+  // The same start animation here and on the phone.
+  let played = ''
+  async function playStart() {
+    const all = ['line', 'rain', 'stars', 'embers', 'sea', 'orbit', 'sound'].filter(x => x !== played), now = data.settings.start || ''
+    played = now === 'page' ? '' : now || all[Math.floor(Math.random() * all.length)]
+    await new Promise(r => setTimeout(r, 250)); fetch('/builder/preview/start/' + played, { method: 'POST' }).catch(() => {}); frame.contentWindow.begin(played || true)
+  }
   function settingsMiddle() {
     const s = data.settings, lang = language(), known = data.languages.find(l => l.code === 'en').words
     const edit = changes => { const { code, ...now } = language(); type('language', code, { ...now, ...changes }) }
@@ -726,8 +766,10 @@
       field('Red at night', select(s.night || '', [['', 'Never'], ['20-7', '20 to 7'], ['21-7', '21 to 7'], ['22-7', '22 to 7'], ['23-8', '23 to 8'], ['0-24', 'Always']], night => setting({ night }))),
       field('Black screen when you are away', select(s.rest || '', [['5', 'After 5 minutes'], ['', 'After 10 minutes'], ['30', 'After 30 minutes'], ['60', 'After an hour'], ['off', 'Never']], rest => setting({ rest }))),
       field('Announce new projects', select(s.announce || '', [['', 'Yes'], ['off', 'No']], announce => setting({ announce }))),
-      field('Start animation', select(s.start || '', [['', 'A new one each time'], ['page', 'One that suits the page'], ['line', 'Line'], ['rain', 'Rain'], ['stars', 'Stars'], ['embers', 'Embers'], ['sea', 'Sea'], ['orbit', 'Orbit'], ['sound', 'Sound'], ['off', 'Off']], start => setting({ start })))),
-      s.start !== 'off' && el('div', { style: 'margin-bottom: 14px' }, button('Show start animation', () => { scrollTo({ top: 0 }); line.then(() => frame.contentWindow.load(true)); setTimeout(() => frame.contentWindow.begin(true), 250) })),
+      field('Start animation', select(s.start || '', [['', 'A new one each time'], ['page', 'One that suits the page'], ['line', 'Line'], ['rain', 'Rain'], ['stars', 'Stars'], ['embers', 'Embers'], ['sea', 'Sea'], ['orbit', 'Orbit'], ['sound', 'Sound'], ['off', 'Off']], start => setting({ start }))),
+      field('Player shows', select(s.player || '', [['', 'Music'], ['browser', 'The browser'], ['last', 'What played last']], player => setting({ player }))),
+      field('Sound waves follow', select(s.sound || '', [['', 'Spotify first, then what plays'], ['Aux', 'Sonar Aux'], ['Media', 'Sonar Media'], ['Gaming', 'Sonar Game'], ['Chat', 'Sonar Chat'], ['default', 'The default speakers']], sound => setting({ sound })))),
+      s.start !== 'off' && el('div', { style: 'margin-bottom: 14px' }, button('Show start animation', () => { scrollTo({ top: 0 }); line.then(() => frame.contentWindow.load(true)); line.then(playStart) })),
       el('div', { className: 'row' }, button(words ? 'Close words' : 'Edit words', () => { words = !words; draw() }),
         words && button('Copy language', () => {
           const { code, ...now } = language(), next = free(code, data.languages.map(l => l.code))
@@ -750,19 +792,20 @@
     if (name) host.querySelector(`[name="${CSS.escape(name)}"]`)?.focus()
   }
   function draw() {
-    page = Math.max(0, Math.min(page, data.pages.length - 1)); skin = Math.min(skin, data.skins.length - 1); project = Math.max(0, Math.min(project, data.projects.length - 1))
+    page = Math.max(0, Math.min(page, data.pages.length - 1)); project = Math.max(0, Math.min(project, data.projects.length - 1))
     if (!data.fonts.some(f => f.group === group)) group = (data.fonts.find(f => f.id === data.settings[fontFor]) || data.fonts.find(f => !f.own) || data.fonts[0]).group
     part('nav', '', () => ['Pages', 'Projects', 'Skins', 'Shuffle', 'Fonts', 'Settings'].map(t => button(t, () => { const own = data.projects.findIndex(p => 'project:' + p.name === data.pages[page]?.file); if (own >= 0) project = own; tab = t; draw() }, { className: t === tab ? 'on' : '' })))
     $('undo').disabled = !data.undo && !waiting
     part('note', [error, data.old], () => error ? [error] : data.old === true ? ['The panel has been updated.', button('Restart', restart)] : data.old === undefined ? ['The panel is running an older version and needs a restart.'] : [])
     if (tab === 'Projects') { const i = data.pages.findIndex(p => p.file === 'project:' + data.projects[project]?.name); if (i >= 0) page = i }
+    skin = wearing()
     const p = data.pages[page], w = widget(), s = data.settings
     if (tab === 'Pages') {
-      part('strip', [page, data.pages.map(p => [p.file, p.title])], pageStrip)
+      part('strip', [page, s.hidden, data.pages.map(p => [p.file, p.title])], pageStrip)
       part('middle', [p.file, p.widgets, p.layout, data.saved, data.widgets.map(({ label, open, key, minutes, with: _, ...w }) => [w, typeof open, typeof key, typeof minutes, p.widgets?.includes(w.name) ? 0 : label])], pageMiddle)
-      part('side', [p.file, w && p.widgets?.includes(picked) && keptAs(w, p.layout?.[picked] || {}), w && p.widgets?.includes(picked) ? [picked, typeOf(w), w.do, w.show, ['zone', 'volume', 'mixer'].includes(w.show) && w.with, w.icon, w.badge?.d, p.layout?.[picked]?.look, p.layout?.[picked]?.sep, p.layout?.[picked]?.move, p.layout?.[picked]?.font, p.layout?.[picked]?.digits, p.layout?.[picked]?.align, !!p.layout?.[picked]?.color] : [!!p.layout, p.field, p.widgets?.length]], pageSide)
+      part('side', [p.file, w && p.widgets?.includes(picked) && keptAs(w, p.layout?.[picked] || {}), w && p.widgets?.includes(picked) ? [picked, typeOf(w), w.do, w.show, ['zone', 'volume', 'mixer'].includes(w.show) && w.with, w.icon, w.badge?.d, p.layout?.[picked]?.look, p.layout?.[picked]?.sep, p.layout?.[picked]?.move, p.layout?.[picked]?.font, p.layout?.[picked]?.digits, p.layout?.[picked]?.align, !!p.layout?.[picked]?.color] : [!!p.layout, p.field, hidden().includes(p.file), p.widgets?.length, alone(p.file) && own[p.file], data.skins.map(s => s.name)]], pageSide)
     } else if (tab === 'Skins') {
-      part('strip', [skin, data.skins], skinStrip); part('middle', [data.skins[skin].name, !!inSkin(data.skins[skin].css, 'plate'), !!inSkin(data.skins[skin].css, 'edge'), ownCss, undos && data.undo, undos], skinMiddle); part('side', [skin, data.skins.length, document.activeElement?.closest('#side') ? '' : data.skins[skin].name], skinSide)
+      part('strip', [skin, data.skins, p?.file, p?.title, alone(p?.file)], skinStrip); part('middle', [data.skins[skin].name, !!inSkin(data.skins[skin].css, 'plate'), !!inSkin(data.skins[skin].css, 'edge'), ownCss, undos && data.undo, undos], skinMiddle); part('side', [skin, data.skins.length, document.activeElement?.closest('#side') ? '' : data.skins[skin].name], skinSide)
     } else if (tab === 'Shuffle') {
       part('strip', '', () => []); part('side', '', () => [])
       part('middle', [data.skins, data.films, data.pictures, ...['skin', 'back'].flatMap(k => [s[k + 'Every'], s[k + 'From']])], shuffleMiddle); lit()
