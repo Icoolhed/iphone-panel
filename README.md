@@ -18,6 +18,12 @@ The address holds a key, stored in `key.txt` and made on first start. Anyone on 
 
 To start it hidden every time you sign in to Windows, run `powershell -ExecutionPolicy Bypass -File autostart.ps1`. Add `-Remove` to undo.
 
+## Pages and skins
+
+Swipe sideways to change page. Swipe up or down in the middle of the screen to change skin; the phone remembers the choice.
+
+Each page is a file in `pages/` and each skin a file in `skins/`, in name order. Put a new file there and the panel reloads with it. A page is a JavaScript module like `pages/01-idag.js`, with its CSS under its own class. A skin is CSS that sets the colors in `skins/01-rod.css`.
+
 ## Stand
 
 `stand/` has the print files, for an iPhone 12 without a case in the V of an LG UltraGear monitor foot. PETG, no supports.
@@ -31,6 +37,6 @@ The full stand has not been printed yet; the second test piece fits the foot. A 
 
 ## Planned
 
-Swipe between pages and skins, an easy way to add pages, and a streamer board.
+A streamer board.
 
 `deploy.sh`, `docs/` and `tests/` come from the repo template and are not used here.

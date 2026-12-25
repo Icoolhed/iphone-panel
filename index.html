@@ -7,10 +7,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Panel">
 <title>Panel</title>
+<link id="skin" rel="stylesheet">
 <style>
   * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
-  html, body { height: 100%; background: #000; color: #ececec; overflow: hidden; touch-action: none;
-    font: 17px/1.25 -apple-system, "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; }
+  html, body { height: 100%; background: var(--bg, #000); color: var(--text); overflow: hidden; touch-action: none;
+    font: 17px/1.25 var(--font); user-select: none; -webkit-user-select: none; }
   #view { height: 100%; transition: transform 2s, opacity .8s; }
   .off #view { opacity: 0; pointer-events: none; }
   #track { height: 100%; display: flex; transition: transform .3s; }
@@ -19,8 +20,13 @@
 <div id="view"><div id="track"></div></div>
 <script>
   const $ = id => document.getElementById(id), base = location.pathname.replace(/\/$/, '')
-  // Pages are the files in pages/. A new or removed file reloads the panel.
+  // Pages and skins are the files in pages/ and skins/. A new or removed file reloads the panel.
   let lastOk = Date.now(), files, updates = []
+  let skins = [], skin = 0
+  function wear(i) {
+    skin = (i + skins.length) % skins.length
+    $('skin').href = `${base}/skins/${encodeURIComponent(skins[skin])}`
+  }
   async function setup(pages) {
     for (const name of pages) {
       const root = $('track').appendChild(document.createElement('div'))
@@ -35,8 +41,12 @@
       if (!r.ok) throw 0
       const s = await r.json()
       lastOk = Date.now()
-      const now = JSON.stringify(s.pages)
-      if (!files) { files = now; await setup(s.pages) }
+      const now = JSON.stringify([s.pages, s.skins])
+      if (!files) {
+        files = now; skins = s.skins
+        wear(Math.max(0, skins.indexOf(localStorage.skin)))
+        await setup(s.pages)
+      }
       else if (files !== now) return location.reload()
       for (const update of updates) try { update?.(s) } catch {}
     } catch {}
@@ -46,7 +56,7 @@
   }
   // Swipes. They only count when they start mid-screen, away from the iPhone's edge gestures.
   let page = 0, from
-  addEventListener('pointerdown', e => { from = e.isPrimary ? { x: e.clientX, y: e.clientY } : null })
+  addEventListener('pointerdown', e => { from = e.isPrimary && e.clientY < innerHeight * .85 ? { x: e.clientX, y: e.clientY } : null })
   addEventListener('pointercancel', () => { from = null })
   addEventListener('pointerup', e => {
     if (!from || !e.isPrimary) return
@@ -54,6 +64,9 @@
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) {
       page = Math.max(0, Math.min($('track').children.length - 1, page - Math.sign(dx)))
       $('track').style.transform = `translateX(${-100 * page}%)`
+    } else if (Math.abs(dy) > 60 && from.x > innerWidth * .2 && from.x < innerWidth * .8 && skins.length) {
+      wear(skin - Math.sign(dy))
+      localStorage.skin = skins[skin]
     }
     from = null
   })

@@ -4,18 +4,18 @@ const css = `
     padding: 22px max(28px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left)); }
   .idag .clock { align-self: center; }
   .idag time { display: block; font-size: min(31vh, 15.5vw); line-height: .95; font-weight: 600; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
-  .idag #date { margin-top: 10px; color: #9a9a9a; font-size: 19px; }
+  .idag #date { margin-top: 10px; color: var(--dim); font-size: 19px; }
   .idag .stats { align-self: center; display: grid; gap: 20px; }
   .idag .row { display: grid; grid-template-columns: 1fr auto; align-items: baseline; row-gap: 8px; }
-  .idag .row span { color: #9a9a9a; } .idag .row b { font-size: 27px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .idag .bar { grid-column: 1 / -1; height: 5px; background: #242424; }
-  .idag .bar i { display: block; height: 100%; width: 100%; background: #ececec; transform: scaleX(0); transform-origin: left; transition: transform .8s; }
-  .idag .hot .bar i { background: #e2202f; } .idag .hot b { color: #ff4b57; }
-  .idag footer { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; border-top: 2px solid #b01522; padding-top: 14px; }
+  .idag .row span { color: var(--dim); } .idag .row b { font-size: 27px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .idag .bar { grid-column: 1 / -1; height: 5px; background: var(--track); }
+  .idag .bar i { display: block; height: 100%; width: 100%; background: var(--text); transform: scaleX(0); transform-origin: left; transition: transform .8s; }
+  .idag .hot .bar i { background: var(--hot); } .idag .hot b { color: var(--hot-text); }
+  .idag footer { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; border-top: 2px solid var(--line); padding-top: 14px; }
   .idag .song { flex: 1; min-width: 0; } .idag .song div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .idag #title { font-size: 20px; font-weight: 600; } .idag #artist { color: #9a9a9a; min-height: 1.25em; }
-  .idag button { width: 60px; height: 56px; border: 0; border-radius: 6px; background: none; color: #ececec; display: grid; place-items: center; }
-  .idag button:active { background: #2a2a2a; } .idag button:focus-visible { outline: 2px solid #ececec; }
+  .idag #title { font-size: 20px; font-weight: 600; } .idag #artist { color: var(--dim); min-height: 1.25em; }
+  .idag button { width: 60px; height: 56px; border: 0; border-radius: 6px; background: none; color: var(--text); display: grid; place-items: center; }
+  .idag button:active { background: var(--press); } .idag button:focus-visible { outline: 2px solid var(--text); }
   .idag svg { width: 28px; height: 28px; fill: currentColor; }
   @media (orientation: portrait) { .idag { grid-template: auto auto 1fr / 1fr; gap: 34px; padding-top: max(40px, env(safe-area-inset-top)); }
     .idag time { font-size: 27vw; } .idag footer { flex-wrap: wrap; align-self: end; justify-content: space-between; } .idag .song { flex-basis: 100%; } }

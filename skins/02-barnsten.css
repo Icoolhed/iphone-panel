@@ -1,0 +1,8 @@
+:root {
+  --bg: #000; --text: #ffb648; --dim: #9c6b24; --track: #231704; --press: #2e1f07;
+  --line: #5c3d0c; --hot: #ff4530; --hot-text: #ff6a55;
+  --font: ui-monospace, Menlo, Consolas, monospace;
+}
+.idag time { font-weight: 300; }
+.idag .bar, .idag .bar i { border-radius: 4px; }
+.idag .bar { height: 8px; }
