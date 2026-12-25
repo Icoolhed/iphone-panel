@@ -34,6 +34,13 @@
     "Done": "Klaar",
     "New project": "Nieuw project",
     "helpers": "helpers",
-    "Resting": "In rust"
+    "Resting": "In rust",
+    "Contributions": "Bijdragen",
+    "Today": "Vandaag",
+    "Streak": "Reeks",
+    "Past year": "Afgelopen jaar",
+    "Pull requests": "Pull requests",
+    "day": "dag",
+    "days": "dagen"
   }
 }

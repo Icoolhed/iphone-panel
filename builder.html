@@ -161,7 +161,7 @@
     const retype = (t, v) => save('widget', name, { ...look, [t]: v })
     const start = { do: 'mute', key: 'win+d', open: 'https://', minutes: 5, show: 'clock' }
     const value = type === 'do' ? select(w.do, [['mute', 'Mute'], ['mic', 'Mute mic'], ['play', 'Play / pause'], ['next', 'Next'], ['prev', 'Previous'], ['volup', 'Volume up'], ['voldown', 'Volume down'], ['lock', 'Lock PC']], v => update({ do: v }))
-      : type === 'show' ? select(w.show, [['clock', 'Time'], ['date', 'Date'], ['cpu', 'Processor'], ['gpu', 'Graphics'], ['ram', 'Memory'], ['song', 'Now playing']], v => update({ show: v }))
+      : type === 'show' ? select(w.show, [['clock', 'Time'], ['date', 'Date'], ['cpu', 'Processor'], ['gpu', 'Graphics'], ['ram', 'Memory'], ['song', 'Now playing'], ['contributions', 'GitHub days'], ['today', 'GitHub today'], ['streak', 'GitHub streak'], ['year', 'GitHub total'], ['prs', 'GitHub pull requests']], v => update({ show: v }))
       : type === 'minutes' ? input(w.minutes, v => update({ minutes: Math.max(1, Number(v) || 1) }), { type: 'number', min: 1 })
       : input(w[type], v => update({ [type]: v }))
     const icons = el('div', { className: 'icons' }, ...Object.entries(data.icons).map(([n, i]) =>

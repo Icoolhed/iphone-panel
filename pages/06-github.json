@@ -1,0 +1,12 @@
+{
+  "title": "GitHub",
+  "widgets": [
+    "github-today",
+    "github-streak",
+    "github-total",
+    "github-prs",
+    "github-year",
+    "github",
+    "github-pulls"
+  ]
+}

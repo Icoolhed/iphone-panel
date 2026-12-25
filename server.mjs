@@ -6,6 +6,7 @@ import path from 'node:path'
 import { randomBytes, createHash } from 'node:crypto'
 import { local, fonts, builder as makeBuilder } from './builder.mjs'
 import { projects as makeProjects } from './projects.mjs'
+import github from './github.mjs'
 import { execFile, spawn } from 'node:child_process'
 import readline from 'node:readline'
 import { fileURLToPath } from 'node:url'
@@ -85,6 +86,14 @@ setInterval(async () => {
   try { Object.assign(state, await projects.read()) } catch (e) { console.error('projects:', e.message) }
   reading = false
 }, 3000)
+
+// GitHub is asked every five minutes while a panel with a GitHub widget is open, and a minute after a failure.
+let githubNext = 0
+setInterval(async () => {
+  if (Date.now() < githubNext || Date.now() - lastSeen > 10000 || !list('widgets', '.json').some(f => /^(today|streak|year|prs|contributions)$/.test(json('widgets/' + f, {}).show))) return
+  githubNext = Date.now() + 300000
+  try { state.github = await github() } catch (e) { githubNext = Date.now() + 60000; console.error('github:', e.message.split('\n')[0]) }
+}, 2000)
 
 const builder = makeBuilder(dir, projects)
 

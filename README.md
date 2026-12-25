@@ -33,6 +33,8 @@ Swipe sideways to change page, and up or down in the middle of the screen to cha
 - `fonts/`: put `.ttf`, `.otf` or `.woff2` files here, or add them in the builder. `library/` holds 110 free fonts with their licences, and `built-in.json` lists the ones the iPhone already has.
 - `icons.json`: the icons the builder offers, from [Phosphor](https://phosphoricons.com) (MIT) and [Simple Icons](https://simpleicons.org) (CC0; the logos belong to their owners).
 
+The GitHub widgets need the [GitHub CLI](https://cli.github.com), signed in on the PC (`gh auth login`). They show the account it uses, private contributions included, and update every five minutes.
+
 The moving dots behind the pages are drawn by `lib/field.js`. They follow the computer's load, answer a touch and take their color from the skin's `--line`, or from the cover on a page with only a song. Settings has other backgrounds.
 
 ## Project pages
