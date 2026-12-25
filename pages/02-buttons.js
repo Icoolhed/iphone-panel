@@ -1,22 +1,22 @@
 // The button page. Every tile is a file in widgets/, in name order.
 const css = `
-  .knappar { height: 100%; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 1fr; gap: 12px;
+  .buttons { height: 100%; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 1fr; gap: 12px;
     padding: 34px max(28px, env(safe-area-inset-right)) max(46px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left)); }
-  .knappar button { min-height: 0; border: 0; border-radius: 24px; background: var(--tile); color: var(--text);
+  .buttons button { min-height: 0; border: 0; border-radius: 24px; background: var(--tile); color: var(--text);
     font: 600 15px/1.2 var(--font); display: grid; place-content: center; justify-items: center; gap: 10px; font-variant-numeric: tabular-nums;
     transition: transform .35s cubic-bezier(.22, 1, .36, 1), background .25s, color .25s; }
-  .knappar button.press { transform: scale(.93); transition-duration: .1s; }
-  .knappar .app { width: 60px; height: 60px; border-radius: 15px; display: grid; place-items: center; color: #fff;
+  .buttons button.press { transform: scale(.93); transition-duration: .1s; }
+  .buttons .app { width: 60px; height: 60px; border-radius: 15px; display: grid; place-items: center; color: #fff;
     background: linear-gradient(rgb(255 255 255 / .16), transparent) var(--c, #636366); }
-  .knappar button.on { background: var(--text); color: var(--bg); }
-  .knappar button.done { animation: blink 1s steps(2) infinite; }
+  .buttons button.on { background: var(--text); color: var(--bg); }
+  .buttons button.done { animation: blink 1s steps(2) infinite; }
   @keyframes blink { 50% { background: var(--hot); } }
-  .knappar svg { width: 34px; height: 34px; fill: currentColor; }
-  @media (orientation: portrait) { .knappar { grid-template-columns: repeat(2, 1fr); } }
+  .buttons svg { width: 34px; height: 34px; fill: currentColor; }
+  @media (orientation: portrait) { .buttons { grid-template-columns: repeat(2, 1fr); } }
 `
 
 export default root => {
-  root.innerHTML = '<style>' + css + '</style><main class="knappar"></main>'
+  root.innerHTML = '<style>' + css + '</style><main class="buttons"></main>'
   const grid = root.querySelector('main'), base = location.pathname.replace(/\/$/, ''), tiles = []
 
   function tile(w) {
@@ -28,8 +28,20 @@ export default root => {
     const text = b.querySelector('span')
     text.textContent = w.label || w.name
     if (w.minutes) b.onclick = timer(b, text, w)
-    else b.onclick = () => fetch(`${base}/widget/${encodeURIComponent(w.name)}`, { method: 'POST' }).catch(() => {})
+    else b.onclick = () => guess(b, w) || fetch(`${base}/widget/${encodeURIComponent(w.name)}`, { method: 'POST' }).catch(() => {})
     tiles.push({ b, w })
+  }
+
+  // Lights up at once. The computer's answer takes a moment, so old answers are ignored meanwhile.
+  const waiting = new Map()
+  function guess(b, w) {
+    if (w.do !== 'mute' && w.do !== 'mic') return
+    waiting.set(b, { on: b.classList.toggle('on'), until: Date.now() + 4000 })
+  }
+  function show(b, on) {
+    const w = waiting.get(b)
+    if (w && w.on !== on && Date.now() < w.until) return
+    waiting.delete(b); b.classList.toggle('on', on)
   }
 
   // Runs on the phone: tap to start, tap again to stop. Blinks when the time is up.
@@ -50,8 +62,8 @@ export default root => {
   return s => {
     if (!tiles.length) s.widgets.forEach(tile)
     for (const { b, w } of tiles) {
-      if (w.do === 'mute') b.classList.toggle('on', !!s.media.muted)
-      if (w.do === 'mic') b.classList.toggle('on', !!s.media.micMuted)
+      if (w.do === 'mute') show(b, !!s.media.muted)
+      if (w.do === 'mic') show(b, !!s.media.micMuted)
     }
   }
 }

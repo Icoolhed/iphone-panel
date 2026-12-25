@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="sv">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,14 +17,19 @@
   #track { height: 100%; display: flex; will-change: transform; transition: transform .5s cubic-bezier(.22, 1, .36, 1), opacity .25s; }
   #track.drag { transition: none; }
   .page { flex: 0 0 100%; height: 100%; }
-  #where { position: fixed; top: 6px; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 8px;
-    font-size: 13px; color: var(--dim); text-transform: capitalize; pointer-events: none; opacity: 0; transition: opacity .8s; }
-  #where.show { opacity: 1; transition-duration: .15s; }
-  #where i { width: 7px; height: 7px; border-radius: 50%; background: var(--track); }
-  #where i.on { background: var(--text); }
+  #where { position: fixed; top: 9px; left: 0; right: 0; height: 16px; font-size: 12px; color: var(--dim);
+    text-transform: capitalize; pointer-events: none; opacity: 0; transition: opacity .8s; }
+  #where.show { opacity: 1; transition-duration: .2s; }
+  #dots, #skinname { position: absolute; top: 0; left: 50%; transform: translateX(-50%); transition: opacity .25s; }
+  #dots { display: flex; gap: 8px; top: 3px; }
+  #dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); opacity: .35; }
+  /* The first one is the lit dot, laid on top of the others. */
+  #dots i:first-child { position: absolute; left: 0; opacity: 1; background: var(--text); transition: transform .5s cubic-bezier(.22, 1, .36, 1); }
+  #where.drag #dots i:first-child { transition: none; }
+  #where.x #skinname, #where.y #dots { opacity: 0; }
 </style>
 <div id="view"><div id="track"></div></div>
-<div id="where"></div>
+<div id="where"><div id="dots"></div><span id="skinname"></span></div>
 <script>
   const $ = id => document.getElementById(id), base = location.pathname.replace(/\/$/, '')
   // Pages and skins are the files in pages/ and skins/. A new or removed file reloads the panel.
@@ -32,14 +37,14 @@
   let names = [], skins = [], skin = 0, page = 0, hide
   // Shows which page and skin you are on, and fades away when you stop touching.
   const short = f => f.replace(/^\d+-|\.\w+$/g, '')
-  let shown
-  function where() {
-    const now = page + ' ' + skin + ' ' + names.length
-    if (now !== shown) $('where').replaceChildren(...names.map((n, i) => Object.assign(document.createElement('i'), { className: i === page ? 'on' : '' })),
-      `${short(names[page] || '')} · ${short(skins[skin] || '')}`)
-    shown = now
-    $('where').classList.add('show')
-    clearTimeout(hide); hide = setTimeout(() => $('where').classList.remove('show'), 1800)
+  // at is the page, or somewhere between two pages while the finger is pulling.
+  function where(axis = 'x', at = page) {
+    const dots = $('dots')
+    while (dots.children.length <= names.length) dots.appendChild(document.createElement('i'))
+    dots.firstElementChild.style.transform = `translateX(${14 * Math.max(0, Math.min(names.length - 1, at))}px)`
+    $('skinname').textContent = short(skins[skin] || '')
+    $('where').className = 'show ' + axis
+    clearTimeout(hide); hide = setTimeout(() => $('where').classList.remove('show'), 1100)
   }
   // Where the pages are: the page's own place plus how far the finger has pulled.
   function place(x = 0, y = 0) {
@@ -56,7 +61,7 @@
       $('skin').onload = $('skin').onerror = () => place()
       wear(skin + step)
       localStorage.skin = skins[skin]
-      where()
+      where('y')
     }, 200)
   }
   function wear(i) {
@@ -108,7 +113,7 @@
     if (e.clientY >= innerHeight * .85) return
     const off = new DOMMatrix(getComputedStyle($('track')).transform).m41 + page * $('view').clientWidth
     const moving = Math.abs(off) > 24
-    if (moving) { letGo(); where(); $('track').classList.add('drag'); place(off); swiped = true }
+    if (moving) { letGo(); where('x', page - off / innerWidth); $('track').classList.add('drag'); place(off); swiped = true }
     drag = { x: e.clientX - off, y: e.clientY, axis: moving ? 'x' : '', trail: [] }
   })
   addEventListener('pointermove', e => {
@@ -119,7 +124,7 @@
       letGo()
       drag.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : e.clientX > innerWidth * .2 && e.clientX < innerWidth * .8 ? 'y' : 'no'
       swiped = true
-      if (drag.axis !== 'no') { $('track').classList.add('drag'); where() }
+      if (drag.axis !== 'no') { $('track').classList.add('drag') }
       drag.x = e.clientX; drag.y = e.clientY; dx = dy = 0
     }
     const d = drag.axis === 'x' ? dx : dy
@@ -127,7 +132,7 @@
     if (drag.trail.length > 5) drag.trail.shift()
     if (drag.axis === 'x') place((page === 0 && dx > 0) || (page === names.length - 1 && dx < 0) ? band(dx, innerWidth) : dx)
     if (drag.axis === 'y') place(0, band(dy, 140))
-    if (drag.axis !== 'no') where()
+    if (drag.axis !== 'no') { where(drag.axis, page - dx / innerWidth); $('where').classList.toggle('drag', drag.axis === 'x') }
   })
   function release(e) {
     if (e.type === 'pointercancel') letGo()
@@ -142,7 +147,7 @@
     const size = axis === 'x' ? innerWidth : innerHeight
     const far = Math.abs(speed) > .3 ? Math.sign(speed) === Math.sign(last.d) : Math.abs(last.d) > size * (axis === 'x' ? .4 : .25)
     const step = e.type === 'pointerup' && far ? -Math.sign(last.d) : 0
-    if (axis === 'x') { turn(page + step); localStorage.page = names[page]; where() }
+    if (axis === 'x') { turn(page + step); localStorage.page = names[page]; where('x') }
     else if (step && skins.length) change(step)
     else place()
   }

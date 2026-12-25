@@ -80,7 +80,7 @@ function widgets() {
   return fs.readdirSync(path.join(dir, 'widgets')).filter(f => f.endsWith('.json')).sort().map(f => {
     const name = f.slice(0, -5)
     try { return { ...JSON.parse(fs.readFileSync(path.join(dir, 'widgets', f), 'utf8').replace(/^\uFEFF/, '')), name } }
-    catch { return { name, label: 'Fel i ' + f } }
+    catch { return { name, label: 'Error in ' + f } }
   })
 }
 function press(name) {

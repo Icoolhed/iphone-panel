@@ -22,7 +22,7 @@ To start it hidden every time you sign in to Windows, run `powershell -Execution
 
 Swipe sideways to change page. Swipe up or down in the middle of the screen to change skin; the phone remembers the choice.
 
-Each page is a file in `pages/` and each skin a file in `skins/`, in name order. Put a new file there and the panel reloads with it. A page is a JavaScript module like `pages/01-idag.js`, with its CSS under its own class. A skin is CSS that sets the colors in `skins/01-rod.css`.
+Each page is a file in `pages/` and each skin a file in `skins/`, in name order. Put a new file there and the panel reloads with it. A page is a JavaScript module like `pages/01-clock.js`, with its CSS under its own class. A skin is CSS that sets the colors in `skins/01-red.css`.
 
 ## Widgets
 
