@@ -161,11 +161,30 @@
   }
   // A page has 12 columns and 6 rows. A widget is moved by pulling it and resized by its corner, right in the preview.
   const COLS = 12, ROWS = 6, hits = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
-  const sizes = { clock: [6, 2], date: [3, 2], cpu: [4, 3], gpu: [4, 3], ram: [4, 3], song: [7, 2], contributions: [12, 3], minute: [12, 1], volume: [6, 1], stopwatch: [4, 2], note: [6, 2], calendar: [4, 4], net: [4, 2], countdown: [4, 2], zone: [4, 2], uptime: [4, 2] }
-  const small = { cpu: [2, 1], gpu: [2, 1], ram: [2, 1], clock: [2, 1], song: [3, 1], contributions: [6, 2], minute: [2, 1], volume: [3, 1], calendar: [3, 3] }
+  const sizes = { clock: [6, 2], date: [3, 2], cpu: [4, 3], gpu: [4, 3], ram: [4, 3], song: [7, 2], contributions: [12, 3], minute: [12, 1], volume: [6, 1], stopwatch: [4, 2], note: [6, 2], calendar: [4, 4], net: [4, 2], countdown: [4, 2], zone: [4, 2], uptime: [4, 2], forecast: [6, 3], days: [6, 3], sun: [4, 3], moon: [3, 3], progress: [6, 2], spectrum: [6, 2], picture: [4, 3] }
+  const small = { cpu: [2, 1], gpu: [2, 1], ram: [2, 1], clock: [2, 1], song: [3, 1], contributions: [6, 2], minute: [2, 1], volume: [3, 1], calendar: [3, 3], forecast: [4, 2], days: [3, 2], sun: [3, 2], moon: [2, 2], progress: [2, 1], spectrum: [2, 1], picture: [2, 2] }
   const least = name => { const w = data.widgets.find(w => w.name === name); return small[w?.show] || (w?.show ? [2, 1] : [1, 1]) }
   // These have no place of their own on a page that arranges itself, so it gets a fixed layout.
-  const PLACED = ['volume', 'stopwatch', 'note', 'calendar', 'minute']
+  const BACKS = () => [['lines', 'Contour lines'], ['stars', 'Stars'], ['snow', 'Snow'], ['fire', 'Fire'], ['planet', 'Planet'], ['aurora', 'Northern lights'], ['smoke', 'Smoke'], ['silk', 'Silk'], ['drops', 'Melting drops'], ['rain', 'Rain on a window'], ['hole', 'Black hole'], ['sound', 'Sound'], ['cover', 'Cover of the song'], ['earth', 'The earth now'], ['sun', 'The sun now'], ...data.pictures.map(f => ['own:' + f, bareName(f)]), ['off', 'Off']]
+  const bareName = f => f.replace(/\.\w+$/, '')
+  // Photos are made small enough for the phone before they are saved. Films are kept as they are.
+  function addPicture(use) {
+    const file = el('input', { type: 'file', accept: 'image/*,video/mp4,video/webm', hidden: true, onchange: async () => {
+      const f = file.files[0]; if (!f) return
+      const say = m => { error = m; draw() }, film = f.type.startsWith('video/')
+      if (film && f.size > 6e7) return say('The film is too large. It can be 60 MB.')
+      let blob = f
+      if (!film && f.type !== 'image/gif') try {
+        const b = await createImageBitmap(f), k = Math.min(1, 2532 / Math.max(b.width, b.height)), c = el('canvas', { width: Math.round(b.width * k), height: Math.round(b.height * k) })
+        c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .88))
+      } catch { return say('That picture could not be opened. Try a JPG or PNG.') }
+      const taken = data.pictures.map(bareName), clean = bareName(f.name).replace(/[^\p{L}\p{N} _()-]/gu, ' ').trim().slice(0, 40) || 'Picture'; let name = clean; for (let i = 2; taken.includes(name); i++) name = `${clean} ${i}`
+      name += film ? (f.type === 'video/webm' ? '.webm' : '.mp4') : f.type === 'image/gif' ? '.gif' : '.jpg'
+      const reader = new FileReader(); reader.onload = async () => { await send({ op: 'save', kind: 'picture', name, data: reader.result.split(',')[1] }); if (data.pictures.includes(name)) use(name) }; reader.readAsDataURL(blob)
+    } })
+    return el('div', { style: 'margin: -4px 0 12px' }, button('Add picture or film', () => file.click()), file)
+  }
+  const PLACED = ['volume', 'stopwatch', 'note', 'calendar', 'minute', 'forecast', 'days', 'sun', 'moon', 'progress', 'spectrum', 'picture']
   // The free place nearest to where it wants to be, smaller if it has to.
   function room(taken, [x, y, w, h], [minW, minH]) {
     for (let cut = 0; cut < 12; cut++) {
@@ -348,7 +367,8 @@
     }, { ariaLabel: 'New page' })]
   }
   const GITHUB = ['contributions', 'today', 'streak', 'year', 'prs']
-  const kinds = [['Shows', w => w.show && !GITHUB.includes(w.show)], ['GitHub', w => GITHUB.includes(w.show)], ['Sound and lock', w => w.do], ['Windows', w => w.key], ['Timers', w => w.minutes], ['Opens', w => w.open !== undefined]]
+  const SKY = ['weather', 'forecast', 'days', 'sun', 'moon', 'feels', 'rain', 'wind', 'air']
+  const kinds = [['Shows', w => w.show && !GITHUB.includes(w.show) && !SKY.includes(w.show)], ['Weather and sky', w => SKY.includes(w.show)], ['GitHub', w => GITHUB.includes(w.show)], ['Sound and lock', w => w.do], ['Windows', w => w.key], ['Timers', w => w.minutes], ['Opens', w => w.open !== undefined]]
   function pageMiddle() {
     const p = data.pages[page]
     if (!p.widgets) return []
@@ -362,7 +382,12 @@
       error = ''
       change({ widgets: [...p.widgets, name], ...spot && { layout: { ...layout, [name]: { at: spot } } } })
     }
-    return [kinds.map(([title, is]) => {
+    // An empty page can start from one that is ready.
+    const ready = !p.widgets.length && data.presets?.length && [el('h2', { textContent: 'Ready-made' }), el('div', { className: 'row' }, data.presets.map(r => button(r.title, () => {
+      const have = r.widgets.filter(n => data.widgets.some(w => w.name === n))
+      change({ ...r, title: p.title === 'New page' ? r.title : p.title, widgets: have, layout: Object.fromEntries(have.map(n => [n, r.layout[n]])) })
+    }, { className: 'chip' })))]
+    return [ready, kinds.map(([title, is]) => {
       const some = rest.filter(is)
       return some.length ? [el('h2', { textContent: title }), el('div', { className: 'row' }, some.map(w => el('button', { type: 'button', className: 'chip', onclick: () => add(w.name) }, w.icon && icon(w.icon, w.box), w.label)))] : []
     }), el('h2', { textContent: 'Your own' }), button('New widget', () => {
@@ -375,7 +400,7 @@
   const METER = [['curve', 'Number and curve'], ['number', 'Number'], ['bar', 'Bar'], ['ring', 'Ring']]
   // What a widget did before you changed what it does, so changing back brings it back.
   const before = {}
-  const WITH = { countdown: '2027-01-01', zone: 'Asia/Tokyo', disk: 'C:', note: '', weather: '' }
+  const WITH = { countdown: '2027-01-01', zone: 'Asia/Tokyo', disk: 'C:', note: '', weather: '', progress: 'year', picture: 'earth' }
   const typeOf = w => ['do', 'key', 'open', 'minutes', 'show'].find(k => w[k] !== undefined) || 'open'
   // Write the name of a program and choose it in the list, or write a web address.
   let programs = []
@@ -410,7 +435,7 @@
     if (!p.widgets) return []
     if (!w || !p.widgets.includes(picked)) return [
       field('Page name', input(p.title, title => { const { file, ...now } = data.pages[page]; type('page', bare(file), { ...now, title }) })),
-      field('Background', select(p.field || '', [['', 'Same as the others'], ['waves', 'Waves'], ['lines', 'Contour lines'], ['stars', 'Stars'], ['off', 'Off']], v => change({ field: v || undefined }))),
+      field('Background', select(p.field || '', [['', 'Same as the others'], ['waves', 'Waves'], ...BACKS()], v => change({ field: v || undefined }))), addPicture(f => change({ field: 'own:' + f })),
       p.layout && button('Arrange by itself', () => change({ layout: undefined }), { disabled: p.widgets.length > 8 }), ' ',
       data.originals?.includes(plain(bare(p.file))) && button('Reset page', () => send({ op: 'reset', name: bare(data.pages[page].file) })), ' ',
       button('Delete page', () => confirm(`Delete the page ${data.pages[page].title}?`) && send({ op: 'delete', kind: 'page', name: bare(data.pages[page].file) }))]
@@ -420,26 +445,30 @@
     const retype = t => { const { do: a, key, open, minutes, show, with: b, ...look } = clean(), was = before[name] ||= {}; was[kind] = { [kind]: w[kind], ...b !== undefined && { with: b } }; save('widget', name, { ...look, ...was[t] || { [t]: start[t] } }) }
     const value = kind === 'do' ? select(w.do, [['mute', 'Mute'], ['mic', 'Mute mic'], ['play', 'Play / pause'], ['next', 'Next'], ['prev', 'Previous'], ['volup', 'Volume up'], ['voldown', 'Volume down'], ['lock', 'Lock PC']], v => set({ do: v }))
       : kind === 'show' ? select(w.show, [['clock', 'Time'], ['date', 'Date'], ['cpu', 'Processor'], ['gpu', 'Graphics'], ['ram', 'Memory'], ['song', 'Now playing'], ['minute', 'Minute line'], ['contributions', 'GitHub days'], ['today', 'GitHub today'], ['streak', 'GitHub streak'], ['year', 'GitHub total'], ['prs', 'GitHub pull requests'],
-        ['weather', 'Weather'], ['calendar', 'Calendar'], ['countdown', 'Days until'], ['zone', 'Time elsewhere'], ['stopwatch', 'Stopwatch'], ['volume', 'Volume'], ['note', 'Note'], ['net', 'Network speed'], ['disk', 'Disk space'], ['uptime', 'Time since start']], v => set({ show: v, with: WITH[v] }))
+        ['weather', 'Weather'], ['calendar', 'Calendar'], ['countdown', 'Days until'], ['zone', 'Time elsewhere'], ['stopwatch', 'Stopwatch'], ['volume', 'Volume'], ['note', 'Note'], ['net', 'Network speed'], ['disk', 'Disk space'], ['uptime', 'Time since start'],
+        ['forecast', 'Next hours'], ['days', 'Next days'], ['sun', 'Sunrise and sunset'], ['moon', 'Moon'], ['feels', 'Feels like'], ['rain', 'Chance of rain'], ['wind', 'Wind'], ['air', 'Air quality'], ['progress', 'Time passed'], ['spectrum', 'Sound'], ['picture', 'Picture'], ['ping', 'Ping'], ['vram', 'Graphics memory'], ['watts', 'Graphics power']], v => set({ show: v, with: WITH[v] }))
       : kind === 'minutes' ? input(w.minutes, v => write({ minutes: Math.max(1, Number(v) || 1) }), { type: 'number', min: 1 })
       : kind === 'open' ? opens(w, name, write) : input(w[kind], v => write({ [kind]: v }))
     // How it looks on this page. Choosing something fixes the page's layout, as moving does.
     const mine = p.layout?.[name] || {}, dress = changes => { const layout = layoutNow(); if (layout[name]) change({ layout: { ...layout, [name]: { ...layout[name], ...changes } } }) }
     const looks = { clock: CLOCK, zone: [CLOCK[1], CLOCK[0], ...CLOCK.slice(2)], date: [['number', 'Large day'], ['text', 'Whole date']], song: [['side', 'Cover and text'], ['wide', 'Large cover'], ['text', 'Text'], ['cover', 'Cover']],
-      cpu: METER, gpu: METER, ram: METER, disk: METER.slice(1) }[w.show] || (w.show ? null : [['both', 'Icon and name'], ['icon', 'Icon'], ['name', 'Name']])
+      cpu: METER, gpu: METER, ram: METER, disk: METER.slice(1), vram: METER.slice(1), rain: METER.slice(1), air: METER.slice(1), weather: [['number', 'Temperature'], ['range', 'With high and low'], ['outlook', 'With the sky']], moon: [['ball', 'Moon'], ['name', 'With its phase']], progress: [['dots', 'Dots'], ...METER.slice(1)], spectrum: [['bars', 'Bars'], ['middle', 'From the middle'], ['blocks', 'Blocks'], ['wave', 'Wave']], picture: [['fill', 'Fill'], ['whole', 'Whole picture']] }[w.show] || (w.show ? null : [['both', 'Icon and name'], ['icon', 'Icon'], ['name', 'Name']])
     const color = input(mine.color || '#ececec', v => { const e = inside().querySelector(`[data-widget="${CSS.escape(name)}"]`); e?.style.setProperty('--text', v); clearTimeout(color.wait); color.wait = setTimeout(() => dress({ color: v }), 300) }, { type: 'color' })
     const more = { countdown: ['Date', { type: 'date' }], disk: ['Drive'], weather: ['Place'], note: ['Text'] }[w.show]
-    const extra = more ? field(more[0], w.show === 'note' ? el('textarea', { value: w.with || '', rows: 4, oninput: e => write({ with: e.target.value }) }) : input(w.with || '', v => write({ with: v }), more[1]))
+    const extra = w.show === 'progress' ? field('Of', select(w.with || 'year', [['day', 'The day'], ['week', 'The week'], ['month', 'The month'], ['year', 'The year']], v => set({ with: v })))
+      : w.show === 'picture' ? [field('Picture', select(w.with || '', [['', 'Choose'], ['earth', 'The earth now'], ['sun', 'The sun now'], ...data.pictures.map(f => [f, bareName(f)])], v => set({ with: v }))), addPicture(f => set({ with: f }))]
+      : SKY.includes(w.show) && !['weather', 'moon'].includes(w.show) ? field('Place', input(w.with || '', v => write({ with: v }), { placeholder: 'Same as Weather' }))
+      : more ? field(more[0], w.show === 'note' ? el('textarea', { value: w.with || '', rows: 4, oninput: e => write({ with: e.target.value }) }) : input(w.with || '', v => write({ with: v }), more[1]))
       : w.show === 'zone' && field('Place', select(w.with, Intl.supportedValuesOf('timeZone').map(z => [z, z.split('/').reverse().join(', ').replaceAll('_', ' ')]).sort((a, b) => a[1] < b[1] ? -1 : 1), v => { const { name: _, ...now } = widget(); save('widget', name, { ...now, with: v, label: v.split('/').pop().replaceAll('_', ' ') }) }))
     return [extra, looks && field('Look', select(mine.look || looks[0][0], looks, look => dress({ look }))),
       // Millisecond and analog clocks already move all the time.
       ['clock', 'zone'].includes(w.show) && !['thousandths', 'analog'].includes(mine.look) && field('Animation', select(mine.move || 'roll', MOVES, move => dress({ move }))),
-      w.show && !['clock', 'zone', 'date', 'song', 'minute', 'contributions', ...PLACED].includes(w.show) && ['number', 'curve'].includes(mine.look || looks?.[0][0] || 'number') && field('Animation', select(mine.move || 'none', MOVES, move => dress({ move: move === 'none' ? undefined : move }))),
+      w.show && !['clock', 'zone', 'date', 'song', 'minute', 'contributions', ...PLACED].includes(w.show) && ['number', 'curve', 'range', 'outlook'].includes(mine.look || looks?.[0][0] || 'number') && field('Animation', select(mine.move || 'none', MOVES, move => dress({ move: move === 'none' ? undefined : move }))),
       w.show === 'song' && mine.look !== 'text' && field('Animation', select(mine.move || '', [['', 'None'], ['zoom', 'Slow zoom']], move => dress({ move: move || undefined }))),
       ['clock', 'zone'].includes(w.show) && ['plain', 'number', 'long', 'thousandths'].includes(mine.look || looks[0][0]) && field('Between the numbers', select(mine.sep || ':', [[':', '12:30'], ['.', '12.30'], [',', '12,30'], ['·', '12·30'], ['-', '12-30'], [' ', '12 30']], sep => dress({ sep }))),
-      !['contributions', 'minute', 'volume', 'calendar'].includes(w.show) && field('Side', select(mine.align || '', [['', 'Left'], ['center', 'Middle'], ['right', 'Right']], align => dress({ align: align || undefined }))),
-      field('Font', select(mine.font || '', [['', 'Same as the page'], ...data.fonts.map(f => [f.id, `${f.group}: ${f.name}`])], font => dress({ font: font || undefined }))),
-      (['clock', 'zone', 'cpu', 'gpu', 'ram', 'disk', 'net', 'uptime', 'countdown', 'weather', 'date', 'today', 'streak', 'year', 'prs'].includes(w.show) && !['analog', 'words', 'text', 'bar', 'ring'].includes(mine.look)) && field('Numbers', select(mine.digits || '', [['', '0 1 2 3'], ['han', '〇 一 二 三'], ['formal', '零 壹 贰 叁'], ['arabic', '٠ ١ ٢ ٣'], ['hindi', '० १ २ ३'], ['thai', '๐ ๑ ๒ ๓']], digits => dress({ digits: digits || undefined }))),
+      !['contributions', 'minute', 'volume', 'calendar', 'forecast', 'days', 'sun', 'spectrum', 'picture'].includes(w.show) && field('Side', select(mine.align || '', [['', 'Left'], ['center', 'Middle'], ['right', 'Right']], align => dress({ align: align || undefined }))),
+      !['sun', 'spectrum', 'picture'].includes(w.show) && field('Font', select(mine.font || '', [['', 'Same as the page'], ...data.fonts.map(f => [f.id, `${f.group}: ${f.name}`])], font => dress({ font: font || undefined }))),
+      (['clock', 'zone', 'cpu', 'gpu', 'ram', 'disk', 'net', 'uptime', 'countdown', 'weather', 'date', 'today', 'streak', 'year', 'prs', 'feels', 'rain', 'wind', 'air', 'ping', 'vram', 'watts', 'progress'].includes(w.show) && !['dots', 'analog', 'words', 'text', 'bar', 'ring'].includes(mine.look)) && field('Numbers', select(mine.digits || '', [['', '0 1 2 3'], ['han', '〇 一 二 三'], ['formal', '零 壹 贰 叁'], ['arabic', '٠ ١ ٢ ٣'], ['hindi', '० १ २ ३'], ['thai', '๐ ๑ ๒ ๓']], digits => dress({ digits: digits || undefined }))),
       field('Color', color), mine.color && el('div', { style: 'margin: -4px 0 12px' }, button('Color from the skin', () => dress({ color: undefined }))),
       field('Name', input(w.label, label => write({ label }))),
       field('Does', select(kind, [['open', 'Opens'], ['key', 'Presses keys'], ['do', 'Controls'], ['minutes', 'Timer'], ['show', 'Shows']], retype)),
@@ -520,7 +549,7 @@
     const s = data.settings, lang = language(), known = data.languages.find(l => l.code === 'en').words
     const edit = changes => { const { code, ...now } = language(); type('language', code, { ...now, ...changes }) }
     return [el('div', { className: 'colors', style: 'grid-template-columns: repeat(auto-fill, minmax(190px, 1fr))' },
-      field('Background', select(s.field || '', [['', 'Waves'], ['lines', 'Contour lines'], ['stars', 'Stars'], ['off', 'Off']], field => setting({ field }))),
+      field('Background', select(s.field || '', [['', 'Waves'], ...BACKS()], field => setting({ field })), addPicture(f => setting({ field: 'own:' + f }))),
       field('Language', select(lang.code, data.languages.map(l => [l.code, l.name]), language => setting({ language }))),
       field('Red at night', select(s.night || '', [['', 'Never'], ['20-7', '20 to 7'], ['21-7', '21 to 7'], ['22-7', '22 to 7'], ['23-8', '23 to 8'], ['0-24', 'Always']], night => setting({ night }))),
       field('Announce new projects', select(s.announce || '', [['', 'Yes'], ['off', 'No']], announce => setting({ announce })))),

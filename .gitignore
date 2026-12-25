@@ -13,3 +13,6 @@ key.txt
 projects/*
 !projects/skybreak/
 projects/skybreak/clips/
+
+# Your own pictures and films
+pictures/

@@ -37,7 +37,17 @@ Swipe sideways to change page, and up or down in the middle of the screen to cha
 
 The GitHub widgets need the [GitHub CLI](https://cli.github.com), signed in on the PC (`gh auth login`). They show the account it uses, private contributions included, and update every five minutes.
 
-The moving dots behind the pages are drawn by `lib/field.js`. They follow the computer's load and take their color from the skin's `--line`, or from the cover on a page with only a song. Settings has other backgrounds.
+The moving dots behind the pages are drawn by `lib/field.js`. They follow the computer's load and take their color from the skin's `--line`, or from the cover on a page with only a song. Each page can have a background of its own: dots (waves, contour lines, stars, snow, fire, a planet), smooth ones (northern lights, smoke, silk, melting drops, rain on a window, a black hole), what the computer plays, the cover of the song, the earth or the sun right now, or your own picture or film. Your own are kept in `pictures/`, which is not in the repository.
+
+A new, empty page can start from a ready-made one (`presets.json`).
+
+What is fetched from the internet, and only while a widget or background uses it:
+
+- Weather and air quality from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
+- The earth: NOAA / NESDIS Center for Satellite Applications and Research (GOES-19). The sun: courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.
+- Ping connects to Cloudflare's 1.1.1.1.
+
+The moon's surface is NASA's map from the [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720). `sound.ps1` measures how loud 24 pitches are in what the computer plays. It only runs while the panel shows them, and saves nothing.
 
 ## Project pages
 

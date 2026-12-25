@@ -17,6 +17,9 @@ export function arranged(dir, projects, every) {
 }
 
 // The Host check stops other sites from reaching the builder through a name that points here.
+// Your own pictures and films, for backgrounds and frames. They never leave the computer.
+const PICTURE = /^[\p{L}\p{N}][\p{L}\p{N} _()-]{0,60}\.(jpg|png|webp|gif|mp4|webm)$/u
+export const pictures = dir => { try { return fs.readdirSync(path.join(dir, 'pictures')).filter(f => PICTURE.test(f)).sort() } catch { return [] } }
 // The programs in the Start menu, by the names you see there.
 let apps
 const programs = () => apps ||= new Promise(done => execFile('powershell.exe', ['-NoProfile', '-Command', '[Console]::OutputEncoding = [Text.Encoding]::UTF8; ConvertTo-Json -Compress @(Get-StartApps | Select-Object Name, AppID)'], { windowsHide: true, timeout: 20000, maxBuffer: 5e6 }, (e, out) => {
@@ -80,8 +83,14 @@ export function builder(dir, projects, restart) {
       fs.writeFileSync(at('fonts', name), bytes)
     },
   }
+  actions.picture = (name, data) => {
+    const bytes = Buffer.from(data, 'base64'), start = bytes.toString('latin1', 0, 12)
+    if (!PICTURE.test(name) || !(/^\xff\xd8\xff|^\x89PNG|^GIF8|^RIFF....WEBP|^\x1a\x45\xdf\xa3/s.test(start) || start.slice(4, 8) === 'ftyp')) throw new Error('This is not a picture or a film the phone can show')
+    fs.mkdirSync(at('pictures'), { recursive: true }); fs.writeFileSync(at('pictures', name), bytes)
+  }
   actions.project = (name, show) => projects.set(name, show)
   const remove = {
+    picture(name) { if (PICTURE.test(name)) fs.rmSync(at('pictures', name), { force: true }) },
     language(name) { if (name !== 'en') fs.rmSync(at('languages', safe(name) + '.json')) },
     font(name) { if (FONT.test(name)) fs.rmSync(at('fonts', name)) },
     widget(name) {
@@ -131,8 +140,8 @@ export function builder(dir, projects, restart) {
   }
 
   const all = () => ({
-    undo: undone.length, originals: Object.keys(json('originals.json').pages || {}),
-    old: code(dir) !== started,
+    undo: undone.length, presets: Object.values(json('presets.json')), originals: Object.keys(json('originals.json').pages || {}),
+    old: code(dir) !== started, pictures: pictures(dir),
     projects: projects.all(),
     settings: json('settings.json'), fonts: fonts(dir),
     languages: list('languages', '.json').map(f => ({ ...json('languages', f), code: f.slice(0, -5) })),
@@ -151,7 +160,7 @@ export function builder(dir, projects, restart) {
     if (req.method !== 'POST' || what !== 'api' || req.headers.origin !== 'http://' + req.headers.host) return send(404, 'text/plain', 'Not found')
     let body = ''
     req.setEncoding('utf8')
-    req.on('data', d => { body += d; if (body.length > 2e7) req.destroy() })
+    req.on('data', d => { body += d; if (body.length > 9e7) req.destroy() })
     req.on('end', () => {
       try {
         const { op, kind, name, data, typed } = JSON.parse(body)

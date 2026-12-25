@@ -4,11 +4,12 @@ import os from 'node:os'
 import fs from 'node:fs'
 import path from 'node:path'
 import { randomBytes, createHash } from 'node:crypto'
-import { local, fonts, builder as makeBuilder, arranged } from './builder.mjs'
+import { local, fonts, builder as makeBuilder, arranged, pictures } from './builder.mjs'
 import { projects as makeProjects } from './projects.mjs'
 import github from './github.mjs'
 import weather from './weather.mjs'
 import { execFile, spawn, spawnSync } from 'node:child_process'
+import net from 'node:net'
 import readline from 'node:readline'
 import { fileURLToPath } from 'node:url'
 
@@ -45,12 +46,12 @@ let gpuBusy = false
 function readGpu() {
   if (gpuBusy) return
   gpuBusy = true
-  execFile('nvidia-smi', ['--query-gpu=utilization.gpu,temperature.gpu', '--format=csv,noheader,nounits'],
+  execFile('nvidia-smi', ['--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total,power.draw', '--format=csv,noheader,nounits'],
     { windowsHide: true, timeout: 4000 }, (err, out) => {
       gpuBusy = false
       if (err) { state.gpu = null; return }
-      const [load, temp] = out.split(',').map(s => Math.round(Number(s)))
-      state.gpu = Number.isFinite(load) ? { load, temp } : null
+      const [load, temp, used, total, power] = out.split(',').map(s => Math.round(Number(s)))
+      state.gpu = Number.isFinite(load) ? { load, temp, used: used / 1024, total: total / 1024, power } : null
     })
 }
 
@@ -118,21 +119,38 @@ setInterval(async () => {
 // Hands over to a fresh copy of itself, but only if the new code can be read.
 // Disks and the weather are only read for the widgets that show them.
 const used = show => list('widgets', '.json').map(f => json('widgets/' + f, {})).filter(w => w.show === show && w.with).map(w => String(w.with))
+// Only widgets that are on a page are worth asking the internet for.
+const shown = () => { const names = new Set(list('pages', '.json').flatMap(f => json('pages/' + f, {}).widgets || [])); return list('widgets', '.json').filter(f => names.has(f.slice(0, -5))).map(f => json('widgets/' + f, {})) }
+const SKY = /^(weather|feels|rain|wind|air|forecast|days|sun)$/
+// A weather widget without a place of its own follows the first one that has a place.
+function places() {
+  const all = list('widgets', '.json').map(f => json('widgets/' + f, {})).filter(w => SKY.test(w.show)), first = all.find(w => w.show === 'weather' && w.with)?.with || all.find(w => w.with)?.with
+  return first ? [...new Set(shown().filter(w => SKY.test(w.show)).map(w => w.with || ''))].map(key => [key, String(key || first)]) : []
+}
 const skies = new Map()
+// How long the way to the internet is, measured as the time it takes to connect to Cloudflare's 1.1.1.1.
+let pinged = 0
+function ping() {
+  if (Date.now() - pinged < 4000 || !shown().some(w => w.show === 'ping')) return
+  pinged = Date.now()
+  const from = performance.now(), s = net.connect({ host: '1.1.1.1', port: 443, timeout: 3000 }, () => { state.ping = Math.round(performance.now() - from); s.destroy() })
+  s.on('timeout', () => { state.ping = null; s.destroy() }); s.on('error', () => { state.ping = null })
+}
 setInterval(async () => {
   if (Date.now() - lastSeen > 10000) return
-  state.uptime = os.uptime(); state.disks = {}
+  ping(); state.uptime = os.uptime(); state.disks = {}
   for (const d of used('disk')) if (/^[a-z]:?$/i.test(d)) try { const s = fs.statfsSync(d[0] + ':\\'); state.disks[d] = { free: s.bavail * s.bsize / 2 ** 30, total: s.blocks * s.bsize / 2 ** 30 } } catch {}
   state.weather = {}
-  for (const city of used('weather')) {
+  for (const [key, city] of places()) {
     const sky = skies.get(city) || skies.set(city, { next: 0 }).get(city)
     if (Date.now() > sky.next) { sky.next = Date.now() + 1200000; weather(city).then(w => { sky.now = w }, e => { sky.next = Date.now() + 60000; console.error('weather:', e.message) }) }
-    if (sky.now) state.weather[city] = sky.now
+    if (sky.now) state.weather[key] = sky.now
   }
 }, 3000)
 
 const builder = makeBuilder(dir, projects, () => {
   if (fs.readdirSync(dir).some(f => f.endsWith('.mjs') && spawnSync(process.execPath, ['--check', path.join(dir, f)], { windowsHide: true }).status)) return console.error('restart: the new code has an error')
+  ear?.kill()
   for (const h of [helper, hands]) { h.removeAllListeners('exit'); h.kill() }
   server.close(() => { spawn(process.execPath, process.argv.slice(1), { cwd: process.cwd(), env: process.env, detached: true, windowsHide: true, stdio: 'ignore' }).unref(); process.exit() })
   setTimeout(() => server.closeAllConnections(), 200)
@@ -144,6 +162,29 @@ const read = (...p) => fs.readFileSync(at(...p), 'utf8').replace(/^\uFEFF/, '')
 const list = (folder, ...ext) => fs.readdirSync(at(folder)).filter(f => ext.includes(path.extname(f))).sort()
 function json(file, broken) { try { return JSON.parse(read(file)) } catch { return broken } }
 const sum = data => createHash('sha1').update(data).digest('hex').slice(0, 10)
+// The sound is only listened to while a page shows it.
+let ear
+const ears = new Set()
+function listen(req, res) {
+  res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' }); res.write('\n'); ears.add(res)
+  res.on('close', () => { ears.delete(res); setTimeout(() => { if (!ears.size) { ear?.stdin.end(); ear = null } }, 3000) })
+  if (ear) return
+  const mine = ear = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(dir, 'sound.ps1')], { windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'] })
+  ear.stdin.on('error', () => {})
+  readline.createInterface({ input: ear.stdout }).on('line', line => { if (/^[0-9a-f]{48}$/.test(line)) for (const r of ears) if (r.writableLength < 2000) r.write(`data: ${line}\n\n`) })
+  ear.on('exit', () => { if (ear === mine) { ear = null; for (const r of ears) r.end() } })
+}
+// Pictures taken from space, fetched at most every 20 minutes and only when shown. The last one stays if a new one can't be had.
+const SPACE = { sun: 'https://sdo.gsfc.nasa.gov/assets/img/latest/latest_1024_0304.jpg', earth: 'https://cdn.star.nesdis.noaa.gov/GOES19/ABI/FD/GEOCOLOR/1808x1808.jpg' }, shots = {}
+async function space(name) {
+  const s = shots[name] ||= { next: 0 }
+  if (Date.now() > s.next) {
+    s.next = Date.now() + 1200000
+    s.busy = fetch(SPACE[name], { signal: AbortSignal.timeout(25000) }).then(async r => { if (!r.ok || !/^image\/jpeg/.test(r.headers.get('content-type'))) throw new Error('HTTP ' + r.status); s.data = Buffer.from(await r.arrayBuffer()) }).catch(e => { s.next = Date.now() + 60000; console.error(name + ':', e.message) })
+  }
+  if (!s.data) await s.busy
+  return s.data
+}
 const LIB = ['buttons.js', 'announce.js', 'field.js']
 function config(preview) {
   const settings = { language: 'en', font: '', numbers: '', weight: '', night: '', announce: '', field: '', ...json('settings.json', {}) }
@@ -205,6 +246,11 @@ function panel(req, res, preview, what, arg) {
     if (code) return send(res, 200, 'text/javascript', code)
     const picture = what === 'picture' && projects.picture(decodeURIComponent(arg || ''))
     if (picture) return media(req, res, picture)
+    if (what === 'sound') return listen(req, res)
+    if (what === 'space' && Object.hasOwn(SPACE, arg)) return space(arg).then(d => { if (d) { res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=600' }); res.end(d) } else send(res, 502, 'text/plain', 'No picture') })
+    if (what === 'moon') return media(req, res, at('lib', 'moon.jpg'))
+    const own = what === 'own' && pictures(dir).find(f => encodeURIComponent(f) === arg)
+    if (own) return media(req, res, at('pictures', own))
     if (what === 'config') return send(res, 200, 'application/json', JSON.stringify(config(preview)))
     if (what === 'lib' && LIB.includes(arg)) return send(res, 200, 'text/javascript', read('lib', arg))
     const file = what === 'pages' && list('pages', '.js').find(f => encodeURIComponent(f) === arg)

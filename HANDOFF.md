@@ -21,6 +21,12 @@ Grenen `sidor-och-skins`. Inget är pushat: först ska Isak prova på telefonen 
 - Klockan har tio utseenden (bland annat timmar över minuter, sekunder, millisekunder, analog och kinesiska ord), val av tecken mellan siffrorna, animation, typsnitt och siffror (`clock`, `swap` och `SCRIPTS` i `lib/buttons.js`).
 - 18 kinesiska typsnitt. Filerna innehåller bara tecknen som panelen visar. Nya kinesiska ord kräver att typsnitten hämtas om med de tecknen.
 - Fler widgetar: volymreglage, tidtagarur, nedräkning, anteckning, kalender, väder (Open-Meteo, bara ortens namn skickas), andra tidszoner, nätverk, disk och Windows-kommandon.
+- Vädret visar bara temperaturen, men `look` kan lägga till högsta och lägsta (`range`) eller himlen i ord (`outlook`). Nya väderwidgetar utan egen ort följer väderwidgeten (`places` i `server.mjs`).
+- Fler widgetar: kommande timmar, kommande dagar, solens bana, månen med rätt fas, känns som, regn, vind, luftkvalitet, ljudstaplar, årets prickar, egen bild, ping, VRAM och grafikeffekt.
+- Fler bakgrunder i `lib/field.js` (läge under 10 är prickar, från 10 mjuka), plus jorden och solen just nu, låtens omslag och egna bilder och filmer (`backdrop` i `index.html`, `pictures/`).
+- `sound.ps1` lyssnar på datorns ljud, bara medan panelen visar det.
+- Färdiga sidor i `presets.json` visas på en tom sida i byggaren.
+- Projektsidornas CSS gäller hela panelen. Undvik klassnamn som en projektsida använder, till exempel `sky`.
 - Byggaren har Undo (100 steg, försvinner vid omstart), Reset page (`originals.json`), namnbyte på skins, sidor som dras i ordning (`order` i `settings.json`) och sökning bland datorns program.
 
 ## Så hänger det ihop
@@ -37,7 +43,7 @@ Grenen `sidor-och-skins`. Inget är pushat: först ska Isak prova på telefonen 
 - Testat i webbläsaren på datorn: alla sidor, svep, flera skins, nattläge, svenska, egen font, byggarens API och att fel filer nekas.
 - Notiserna för nytt och klart projekt är testade med påhittade sessioner, och animationen i webbläsaren.
 - Byggaren är genomklickad i Zen (Firefox-motorn): sidor, widgetar, skins, typsnitt, inställningar, ångra och återställ.
-- Inte testat: telefonen, tid kvar med en riktig låt, och att öppnade program alltid lägger sig främst (fungerade i två av försöken, men datorn användes samtidigt).
+- Inte testat: hur mjukt de nya bakgrunderna går på telefonen, telefonen i övrigt, tid kvar med en riktig låt, och att öppnade program alltid lägger sig främst (fungerade i två av försöken, men datorn användes samtidigt).
 
 ## Kvar
 
