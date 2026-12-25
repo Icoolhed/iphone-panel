@@ -70,7 +70,7 @@ export function builder(dir, projects, restart, renamed) {
     page(name, p) {
       // A widget from a project has the project's name in front.
       const widgets = p.widgets.map(w => (String(w).split('.', 3).map(safe).length < 3 ? w : safe(w))), page = { title: String(p.title), widgets }
-      if (p.field) page.field = String(p.field)
+      if (p.field) { page.field = String(p.field); if (p.keep) page.keep = true } // keep: chosen by hand, so the shuffle leaves it alone.
       if (p.layout) page.layout = Object.fromEntries(widgets.filter(w => p.layout[w]).map(w => {
         const { at, look, color, align, sep, move, font, digits } = p.layout[w]
         if (!Array.isArray(at) || at.length !== 4 || !at.every(Number.isInteger) || at[0] < 0 || at[1] < 0 || at[2] < 1 || at[3] < 1 || at[0] + at[2] > 12 || at[1] + at[3] > 6) throw new Error('bad place')

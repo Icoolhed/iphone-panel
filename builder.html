@@ -559,7 +559,7 @@
     if (!p.widgets) return []
     if (!w || !p.widgets.includes(picked)) return [
       field('Page name', input(p.title, title => { const { file, ...now } = data.pages[page]; type('page', bare(file), { ...now, title }) })),
-      field('Background', select(p.field || '', [['', 'Same as the others'], ['waves', 'Waves'], ...BACKS()], v => change({ field: v || undefined }))), addPicture(f => change({ field: 'own:' + f })),
+      field('Background', select(p.field || '', [['', 'Same as the others'], ['waves', 'Waves'], ...BACKS()], v => change({ field: v || undefined, keep: v ? true : undefined }))), addPicture(f => change({ field: 'own:' + f, keep: true })),
       field('Colors', select(alone(p.file) ? own[p.file] : '', [['', 'Same as the others'], ...data.skins.map(s => [s.name + '.css', plain(s.name)])], keepTo)),
       field('On the phone', select(hidden().includes(p.file) ? 'off' : '', [['', 'Shown'], ['off', 'Hidden']], () => hide(p.file))),
       p.layout && button('Arrange by itself', () => change({ layout: undefined }), { disabled: p.widgets.length > 8 }), ' ',
@@ -768,6 +768,8 @@
   }
   // The same start animation here and on the phone.
   let played = ''
+  // While backgrounds change by themselves, the one you choose is also the one that shows now.
+  const everywhere = field => { setting({ field }); if (shuffled) { shuffled = field || 'waves'; pick('back', shuffled); draw() } }
   const STARTS = ['line', 'rain', 'stars', 'embers', 'sea', 'orbit', 'sound', 'towers', 'cube', 'flip', 'core', 'pixels', 'portal', 'dial', 'snap'].map(x => [x, x[0].toUpperCase() + x.slice(1)])
   async function playStart() {
     const all = STARTS.map(x => x[0]).filter(x => x !== played), now = data.settings.start || ''
@@ -778,7 +780,7 @@
     const s = data.settings, lang = language(), known = data.languages.find(l => l.code === 'en').words
     const edit = changes => { const { code, ...now } = language(); type('language', code, { ...now, ...changes }) }
     return [el('div', { className: 'colors', style: 'grid-template-columns: repeat(auto-fill, minmax(190px, 1fr))' },
-      field('Background', select(s.field || '', [['', 'Waves'], ...BACKS()], field => setting({ field })), addPicture(f => setting({ field: 'own:' + f }))),
+      field('Background', select(s.field || '', [['', 'Waves'], ...BACKS()], everywhere), addPicture(f => everywhere('own:' + f))),
       field('Language', select(lang.code, data.languages.map(l => [l.code, l.name]), language => setting({ language }))),
       field('Red at night', select(s.night || '', [['', 'Never'], ['20-7', '20 to 7'], ['21-7', '21 to 7'], ['22-7', '22 to 7'], ['23-8', '23 to 8'], ['0-24', 'Always']], night => setting({ night }))),
       field('Black screen when you are away', select(s.rest || '', [['5', 'After 5 minutes'], ['', 'After 10 minutes'], ['30', 'After 30 minutes'], ['60', 'After an hour'], ['off', 'Never']], rest => setting({ rest }))),

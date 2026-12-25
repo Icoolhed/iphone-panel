@@ -53,9 +53,9 @@ The Claude widgets show how much of the week's limit is used and when it runs ou
 
 Behind the pages there are dots drawn by `lib/field.js` (waves, contour lines, a planet, what the computer plays), which follow the computer's load and take their color from the skin's `--line`, or films. A film is an mp4 in `films/`, and its file name is its name. Only the black hole is in the repository ([NASA's Goddard Space Flight Center/Jeremy Schnittman](https://svs.gsfc.nasa.gov/13326/)). The others come from [Mixkit](https://mixkit.co/free-stock-video/), whose license does not let anyone pass the files on, so fetch your own: about 16 seconds, 1688 by 780, dark, and with the end faded into the beginning. A page that asks for a film you don't have gets contour lines. There is also the cover of the song, the earth or the sun right now, and your own pictures and films, which are kept in `pictures/`.
 
-Under Shuffle in the builder, skins and backgrounds can change by themselves, each at its own pace, from all of them or only the ones with a heart. A shuffled background is on every page except the projects' own, and pages with their own skin keep it.
+Under Shuffle in the builder, skins and backgrounds can change by themselves, each at its own pace, from all of them or only the ones with a heart. A shuffled background is on every page except the projects' own and the pages where you have chosen one yourself, and pages with their own skin keep it.
 
-When the computer or the panel starts, thousands of grains move through a small world, become the time and leave again, and the page and skin you had last come forward (`lib/start.js`, drawn with WebGL). There are fifteen ways for them to come and go: a new one each time, one that suits the page's background, or always the same. A tap skips it, and it can be turned off in Settings.
+When the computer or the panel starts, thousands of grains move through a small world, become the time and leave again, and settle as the page and skin you had last: its picture and its clock, dot by dot (`lib/start.js`, drawn with WebGL). There are fifteen ways for them to come and go: a new one each time, one that suits the page's background, or always the same. A tap skips it, and it can be turned off in Settings.
 
 A new, empty page can start from a ready-made one (`presets.json`).
 

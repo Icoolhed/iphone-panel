@@ -273,7 +273,7 @@
   let allWidgets = []
   async function build(p, widgets, key, ctx) {
     const root = document.createElement('div'), end = new AbortController()
-    const b = { file: p.file, field: p.field, project: p.project, key, root, end, seen: [], loops: [], update() {} }
+    const b = { file: p.file, field: p.field, keep: p.keep, project: p.project, key, root, end, seen: [], loops: [], update() {} }
     root.className = 'page'; if (p.project) root.dataset.project = p.project
     // What pages and widgets get to work with.
     const tools = { ...ctx, signal: end.signal,
@@ -367,7 +367,36 @@
     asking = false; next = setTimeout(load, again ? 0 : 1000); again = false
   }
   // The computer or the panel has started: the page comes out of the start animation, the same page and skin as last time.
-  let starts = '', beginning
+  let starts = '', beginning, catchField
+  // What the page looks like now, for the grains that become it: the picture behind it, and its large figures.
+  async function seenNow(b) {
+    const W = innerWidth, H = innerHeight, sheet = k => { const c = document.createElement('canvas'), p = c.getContext('2d', { willReadFrequently: true }); c.width = Math.round(W * k); c.height = Math.round(H * k); p.scale(k, k); return p }
+    const p = sheet(.4), f = sheet(1), root = b?.root
+    if (!root) return
+    p.fillStyle = tones(b)[0] ? `rgb(${tones(b)[0].map(x => Math.round(x * 255))})` : '#000'; p.fillRect(0, 0, W, H)
+    const put = e => {
+      const r = e.getBoundingClientRect(), w = e.videoWidth || e.naturalWidth || e.width, h = e.videoHeight || e.naturalHeight || e.height, fit = Math.max(r.width / w, r.height / h)
+      if (!w || !h || !r.width) return
+      p.save(); p.beginPath(); p.rect(r.x, r.y, r.width, r.height); p.clip(); p.globalAlpha = Number(getComputedStyle(e).opacity)
+      let from = e; if (e.className.includes?.('cover')) { from = document.createElement('canvas'); from.width = from.height = 8; from.getContext('2d').drawImage(e, 0, 0, 8, 8) } // It is blurred.
+      try { p.drawImage(from, r.x + (r.width - w * fit) / 2, r.y + (r.height - h * fit) / 2, w * fit, h * fit) } catch {}
+      p.restore()
+    }
+    for (const e of $('back').querySelectorAll('.on')) put(e)
+    // The drawn background can only be read right after it is drawn.
+    if (!$('field').classList.contains('away')) await Promise.race([new Promise(r => { catchField = () => { put($('field')); r() } }), new Promise(r => setTimeout(r, 200))])
+    for (const e of root.querySelectorAll('img, video, canvas')) { const r = e.getBoundingClientRect(); if (r.width * r.height > W * H * .06) put(e) }
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), part = document.createRange()
+    for (let n; (n = walk.nextNode());) {
+      if (!n.data.trim()) continue
+      const css = getComputedStyle(n.parentElement), size = parseFloat(css.fontSize)
+      if (size < 40 || css.visibility === 'hidden' || Number(css.opacity) < .2) continue
+      f.font = `${css.fontStyle} ${css.fontWeight} ${css.fontSize} ${css.fontFamily}`; f.fillStyle = css.color; f.textBaseline = 'alphabetic'
+      const m = f.measureText('0'), up = m.fontBoundingBoxAscent, down = m.fontBoundingBoxDescent
+      let i = 0; for (const c of n.data) { part.setStart(n, i); part.setEnd(n, i += c.length); const r = part.getBoundingClientRect(); if (c.trim() && r.width && r.x < W && r.right > 0) f.fillText(css.textTransform === 'uppercase' ? c.toUpperCase() : c, r.x, r.y + (r.height - up - down) / 2 + up) }
+    }
+    return { picture: p.canvas, figures: f.canvas }
+  }
   async function begin(show) {
     if (beginning) return
     const body = document.body.classList; beginning = true; body.add('starting'); touched = performance.now()
@@ -376,10 +405,10 @@
       const [{ default: start, STYLES, suits }] = await Promise.all([import(base + '/lib/start.js'), document.fonts.ready, new Promise(r => setTimeout(r, 450))])
       const here = built[page], css = getComputedStyle(alone(here) ? here.root : $('view')), mine = here?.colors || {}, now = new Date()
       const kinds = Object.keys(STYLES), others = kinds.filter(k => k !== localStorage.start), matches = starts === 'page'
-      const style = matches ? suits(here?.paint ? '' : !here?.project && shuffled || here?.field || (here?.project ? '' : here?.back) || panelField) : kinds.includes(show) ? show : kinds.includes(starts) ? starts : others[Math.floor(Math.random() * others.length)]
+      const style = matches ? suits(here?.paint ? '' : !here?.project && !here?.keep && shuffled || here?.field || (here?.project ? '' : here?.back) || panelField) : kinds.includes(show) ? show : kinds.includes(starts) ? starts : others[Math.floor(Math.random() * others.length)]
       localStorage.start = style
       const { shown, over } = start({ style, picture: matches && $('back').lastElementChild, text: now.toTimeString().slice(0, 5), font: css.getPropertyValue('--numbers') || css.getPropertyValue('--font'), weight: css.getPropertyValue('--big').trim() || 600,
-        line: mine.line || css.getPropertyValue('--line'), color: mine.text || css.getPropertyValue('--figure') || css.getPropertyValue('--text'), visits: names.map(n => visits()[n] || 0) })
+        line: mine.line || css.getPropertyValue('--line'), color: mine.text || css.getPropertyValue('--figure') || css.getPropertyValue('--text'), visits: names.map(n => visits()[n] || 0), behind: () => seenNow(built[page]) })
       await shown; body.add('arrive'); body.remove('starting'); await over
     } catch (e) { console.error('start', e) } finally { body.remove('starting'); beginning = false; setTimeout(() => body.remove('arrive'), 1200) }
   }
@@ -402,7 +431,7 @@
     if (document.hidden || document.body.classList.contains('off') || resting) return
     for (const b of built) if (b.on) for (const l of b.loops) if (now - l.last >= l.gap - 5) { l.last = now; l.draw(now) }
     let behind = built[page]?.paint ? '' : built[page]?.field || (built[page]?.project ? '' : built[page]?.back) || panelField
-    if (shuffled && built[page] && !built[page].project) behind = shuffled
+    if (shuffled && built[page] && !built[page].project && !built[page].keep) behind = shuffled
     behind = known(behind)
     if (behind === 'cover' && !stats?.media?.art) behind = '' // Nothing plays, so there is no cover.
     const here = built[page], paint = here?.paint, bare = here?.project && !here.field && !paint, next = paint ? paint.shader : MODES[behind || 'waves'] ?? -1
@@ -423,6 +452,7 @@
     energy += (Math.max(stats?.cpu || 0, stats?.gpu?.load || 0) / 100 - energy) * .03; pull += (at - pull) * .16
     level += ((built[page]?.level ?? 1) * (1 - .45 * Math.max(...color.map((c, i) => c * [.3, .59, .11][i]))) - level) * .08
     light.draw(still.matches ? 20000 : now, { energy, pull, sway: pull - at, level, mode, color, bg: back, bands, paint: typeof mode === 'string' ? made.get(mode) : null, night: document.body.classList.contains('night') })
+    if (catchField) { catchField(); catchField = null }
     if (!ghost) return
     const from = $('field'), e = document.createElement('canvas'); e.className = 'ghost'; e.width = from.width; e.height = from.height; e.getContext('2d').drawImage(from, 0, 0)
     from.after(e); setTimeout(() => e.remove(), 1150); mode = next
