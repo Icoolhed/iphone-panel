@@ -156,7 +156,7 @@
   function fit(e) {
     e.style.fontSize = ''
     const room = e.clientWidth, wide = e.scrollWidth
-    if (room && wide > room + 1) e.style.fontSize = parseFloat(getComputedStyle(e).fontSize) * room / wide * .98 + 'px'
+    if (room && wide > room) e.style.fontSize = parseFloat(getComputedStyle(e).fontSize) * room / wide * .98 + 'px'
   }
   async function apply(config) {
     if (app && app !== config.app) return location.reload()
