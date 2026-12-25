@@ -57,7 +57,7 @@ export function builder(dir, projects, restart) {
 
   const actions = {
     widget(name, w) {
-      const keep = ['label', 'box', 'icon', 'do', 'key', 'open', 'minutes', 'show', 'with']
+      const keep = ['label', 'box', 'icon', 'do', 'key', 'open', 'minutes', 'show', 'with', 'badge']
       write('widgets', safe(name) + '.json', Object.fromEntries(keep.filter(k => w[k] !== undefined).map(k => [k, w[k]])))
     },
     page(name, p) {
@@ -72,7 +72,7 @@ export function builder(dir, projects, restart) {
       write('pages', safe(name) + '.json', page)
     },
     skin(name, css) { fs.writeFileSync(at('skins', named(name) + '.css'), String(css)) },
-    settings(_, s) { write('.', 'settings.json', Object.fromEntries(['language', 'font', 'numbers', 'weight', 'night', 'announce', 'field', 'order'].map(k => [k, String(s[k] ?? '')]))) },
+    settings(_, s) { write('.', 'settings.json', Object.fromEntries(['language', 'font', 'numbers', 'weight', 'night', 'announce', 'field', 'rest', 'order'].map(k => [k, String(s[k] ?? '')]))) },
     language(name, l) {
       Intl.getCanonicalLocales(l.locale) // Throws on a code that does not exist, which would stop the clock.
       write('languages', safe(name) + '.json', { name: String(l.name), locale: l.locale, words: l.words })
@@ -155,6 +155,7 @@ export function builder(dir, projects, restart) {
     const send = (code, type, body) => { res.writeHead(code, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' }); res.end(body) }
     if (req.method === 'GET' && !what) return send(200, 'text/html', read('builder.html'))
     if (req.method === 'GET' && what === 'programs') return programs().then(list => send(200, 'application/json', JSON.stringify(list)))
+    if (req.method === 'GET' && what === 'icons') return send(200, 'application/json', read('icon-library.json'))
     if (req.method === 'GET' && what === 'api') return send(200, 'application/json', JSON.stringify(all()))
     // Browsers always say where a POST comes from. Only the builder's own page may change files.
     if (req.method !== 'POST' || what !== 'api' || req.headers.origin !== 'http://' + req.headers.host) return send(404, 'text/plain', 'Not found')

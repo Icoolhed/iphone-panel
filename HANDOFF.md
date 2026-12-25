@@ -55,3 +55,9 @@ Grenen `sidor-och-skins`. Inget är pushat: först ska Isak prova på telefonen 
 
 - Ändringar i `server.mjs`, `builder.mjs`, `projects.mjs` och `helper.ps1` kräver att servern startas om. Resten laddas om av sig självt.
 - Testa med en kopia av projektet och en egen `key.txt` på port 8399, så att den riktiga nyckeln aldrig behöver läsas.
+
+## Sparing the screen, and movement that never turns back
+
+- The phone goes black, but for a dim clock that moves each minute, when neither the computer (`idle` in `helper.ps1`) nor the panel has been used for `rest` minutes (`settings.json`, 10 if empty, `off` for never). The first touch only wakes it. A timer that ends wakes it too.
+- In `lib/field.js`, never multiply `t` by something that changes with time or load. The product jumps, and further the longer the panel has been on. Add it up instead, like `fall`, or use a sum whose slope is always positive, like the rain.
+- Animations for numbers: simple ones are two states in `MOVES`, the others are functions in `SHOWS` (`lib/buttons.js`). Their names are in `MOVES` in `builder.html`.

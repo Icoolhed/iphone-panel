@@ -190,7 +190,7 @@ async function space(name) {
 }
 const LIB = ['buttons.js', 'announce.js', 'field.js']
 function config(preview) {
-  const settings = { language: 'en', font: '', numbers: '', weight: '', night: '', announce: '', field: '', ...json('settings.json', {}) }
+  const settings = { language: 'en', font: '', numbers: '', weight: '', night: '', announce: '', field: '', rest: '', ...json('settings.json', {}) }
   const inUse = new Set(list('pages', '.json').flatMap(f => Object.values(json('pages/' + f, {}).layout || {}).map(w => w.font)))
   const known = list('languages', '.json').includes(settings.language + '.json')
   return {

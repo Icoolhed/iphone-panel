@@ -41,6 +41,9 @@
   #track { height: 100%; display: flex; will-change: transform; transition: transform .5s cubic-bezier(.22, 1, .36, 1); }
   #track.drag { transition: none; }
   .page { flex: 0 0 100%; height: 100%; text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 5px var(--bg); }
+  /* While nobody is here the screen rests, black but for a dim clock that moves. */
+  .rest #view, .rest #field, .rest #back { opacity: 0; }
+  #rest { position: fixed; inset: 0; z-index: 5; display: none; } .rest #rest { display: block; } #rest time { position: absolute; font: 500 34px/1 var(--font); font-variant-numeric: tabular-nums; color: #4a4a4a; transition: opacity 1.5s; }
   #where { position: fixed; top: 9px; left: 0; right: 0; height: 16px; font-size: 12px; color: var(--dim);
     text-transform: capitalize; pointer-events: none; opacity: 0; transition: opacity .8s; }
   #where.show { opacity: 1; transition-duration: .2s; }
@@ -56,6 +59,7 @@
 <canvas id="field"></canvas>
 <div id="view"><div id="track"></div></div>
 <style id="skin"></style>
+<div id="rest"><time></time></div>
 <div id="where"><div id="dots"></div><span id="skinname"></span></div>
 <script>
   const $ = id => document.getElementById(id), base = location.pathname.replace(/\/$/, '')
@@ -126,12 +130,25 @@
   function near() { awake = 1; see(); clearTimeout(sleep); sleep = setTimeout(() => { if (drag) return near(); awake = 0; see() }, 700) }
   function see() {
     built.forEach((b, i) => {
-      const far = Math.abs(i - page), on = Math.min(far, built.length - far) <= awake
+      const far = Math.abs(i - page), on = !resting && Math.min(far, built.length - far) <= awake
       if (on === b.on) return
       b.on = on; b.root.style.visibility = on ? '' : 'hidden'
       for (const f of b.seen) f(on)
     })
   }
+  // Black spares the screen most of all, so it rests when neither the computer nor the panel has been used for a while.
+  let resting = false, restAfter = 10, restMinute = -1
+  function rest() {
+    const quiet = Math.min(stats?.media?.idle ?? 0, (performance.now() - Math.max(0, touched)) / 1000), now = !trial && restAfter > 0 && quiet > restAfter * 60
+    if (now !== resting) { resting = now; restMinute = -1; document.body.classList.toggle('rest', now); if (now) setTimeout(see, 900); else see() }
+    const minute = Math.floor(Date.now() / 60000), e = $('rest').firstElementChild
+    if (!resting || minute === restMinute) return
+    // A new place each minute. After two hours even the clock goes out.
+    restMinute = minute; e.style.opacity = 0
+    setTimeout(() => { e.textContent = new Date().toTimeString().slice(0, 5); e.style.left = 8 + Math.random() * 70 + '%'; e.style.top = 10 + Math.random() * 70 + '%'; e.style.opacity = quiet < restAfter * 60 + 7200 ? 1 : 0 }, 1500)
+  }
+  function wake() { touched = performance.now(); rest() }
+  $('rest').addEventListener('pointerdown', e => { e.stopPropagation(); wake() }) // The first touch only wakes it.
   const faces = new Set()
   async function font(f) {
     await Promise.all((f?.faces || []).map(x => {
@@ -171,7 +188,7 @@
     if (app && app !== config.app) return location.reload()
     app = config.app
     // Known words are translated, names you have written yourself are shown as they are.
-    const { language, settings, fonts } = config, ctx = { font: id => fonts.find(f => f.id === id)?.css, t: word => language.words[word] || word, locale: language.locale, fit, soon }
+    const { language, settings, fonts } = config, ctx = { font: id => fonts.find(f => f.id === id)?.css, t: word => language.words[word] || word, locale: language.locale, fit, soon, wake }
     const [text, numbers] = await Promise.all([settings.font, settings.numbers].map(id => font(fonts.find(f => f.id === id))))
     await Promise.all(fonts.map(font))
     if (trial) await font({ id: 'inter', faces: config.inter })
@@ -187,7 +204,7 @@
       for (const b of built) if (!next.includes(b)) { b.end.abort(); b.root.remove() }
       next.forEach((b, i) => { if (track.children[i] !== b.root) track.insertBefore(b.root, track.children[i] || null) })
       laps = 0; at = 0; built = next; warm(); names = built.map(b => b.file); $('dots').replaceChildren()
-      root.lang = language.locale; words = ctx.t; announcing = settings.announce !== 'off'; night = settings.night; dusk()
+      root.lang = language.locale; words = ctx.t; announcing = settings.announce !== 'off'; night = settings.night; restAfter = settings.rest === 'off' ? 0 : Number(settings.rest) || 10; dusk()
       set('--font', text); set('--numbers', numbers); set('--big', settings.weight)
       panelField = settings.field
       const worn = trial ? asked.get('skin') : skins[skin] ?? saved('skin'), was = skin
@@ -220,6 +237,7 @@
       stats = await r.json(); lastOk = Date.now()
       if (version !== stats.version && !drag) { await apply(await (await fetch(base + '/config')).json()); version = stats.version }
       for (const b of built) try { b.update(stats) } catch (e) { console.error(b.file, e) }
+      rest()
       news(stats.event).catch(() => {})
     } catch (e) { if (e) console.warn(String(e)) }
     // The screen goes black when the computer is off, which spares the OLED.
@@ -241,7 +259,7 @@
   const still = matchMedia('(prefers-reduced-motion: reduce)')
   function frame(now) {
     requestAnimationFrame(frame)
-    if (document.hidden || document.body.classList.contains('off')) return
+    if (document.hidden || document.body.classList.contains('off') || resting) return
     for (const b of built) if (b.on) for (const l of b.loops) if (now - l.last >= l.gap - 5) { l.last = now; l.draw(now) }
     let own = built[page]?.field || panelField
     if (own === 'cover' && !stats?.media?.art) own = '' // Nothing plays, so there is no cover.
@@ -371,7 +389,7 @@
   })
   // Moves everything a few pixels each minute so nothing burns in.
   let n = 0
-  setInterval(() => { n++; $('view').style.transform = `translate(${Math.round(6 * Math.sin(n))}px, ${Math.round(5 * Math.cos(n * 1.7))}px)` }, 60000)
+  setInterval(() => { n++; $('view').style.transform = `translate(${Math.round(10 * Math.sin(n * .37))}px, ${Math.round(6 * Math.sin(n * .23))}px)` }, 60000)
   load()
 </script>
 </html>

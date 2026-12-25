@@ -3,7 +3,10 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 Add-Type -Name Keys -Namespace Panel -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, System.UIntPtr extra);'
-Add-Type -Namespace Panel -Name Pc -MemberDefinition '[DllImport("user32.dll")] public static extern bool LockWorkStation(); [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int process);'
+Add-Type -Namespace Panel -Name Pc -MemberDefinition '[DllImport("user32.dll")] public static extern bool LockWorkStation(); [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int process);
+[StructLayout(LayoutKind.Sequential)] struct Last { public uint size; public uint time; } [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref Last l);
+// Seconds since the mouse or the keyboard was last used.
+public static int Idle() { Last l = new Last(); l.size = 8; GetLastInputInfo(ref l); return (int)(unchecked((uint)System.Environment.TickCount - l.time) / 1000); }'
 # Brings the window that a button opened to the front. Windows otherwise leaves it behind the others.
 Add-Type -TypeDefinition @'
 using System;
@@ -124,6 +127,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       foreach ($c in $codes) { Send-Key $c 2 }
     } elseif ($line -eq 'front') { $out.command = $true; [void][Panel.Front]::Raise()
     } else {
+      $out.idle = [Panel.Pc]::Idle()
       try { $out.muted = [Panel.Audio]::Muted(0); $out.volume = [Panel.Audio]::Level(); $out.micMuted = [Panel.Audio]::Muted(1) } catch {}
       # What has come and gone since the computer started, on the connection that leads out.
       try {

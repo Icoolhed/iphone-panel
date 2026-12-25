@@ -25,7 +25,7 @@
   svg { fill: currentColor; display: block; }
   .found { display: grid; gap: 2px; margin: -6px 0 12px; } .found:empty { display: none; } .found button { text-align: left; }
   .field { display: grid; gap: 5px; margin-bottom: 12px; color: #8d8d92; } .field > * { color: #ececec; width: 100%; }
-  .icons { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; } .icons button { padding: 0; height: 34px; display: grid; place-items: center; background: none; } .icons button:hover { background: #252528; } .icons .on { background: #ececec; } .icons svg { width: 20px; height: 20px; }
+  .finder { display: grid; gap: 8px; } .icons { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; max-height: 324px; overflow-y: auto; } .icons button { padding: 0; height: 34px; display: grid; place-items: center; background: none; } .icons button:hover { background: #252528; } .icons .on, .icons .on:hover { background: #ececec; } .icons svg { width: 20px; height: 20px; }
   .narrow { max-width: 300px; }
   .colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 0 14px; } input[type=color] { padding: 3px; height: 44px; }
   .swatch { display: inline-flex; align-items: center; gap: 9px; } .swatch i { width: 30px; height: 18px; border-radius: 4px; border-bottom: 4px solid; font: 700 10px/13px "Segoe UI"; text-align: center; }
@@ -396,8 +396,27 @@
     })]
   }
   const CLOCK = [['plain', 'Digital'], ['number', 'Digital with name'], ['stack', 'Hours over minutes'], ['long', 'With seconds'], ['thousandths', 'With milliseconds'], ['analog', 'Analog'], ['hours', 'Only hours'], ['minutes', 'Only minutes'], ['seconds', 'Only seconds'], ['words', 'Chinese words']]
-  const MOVES = [['roll', 'Roll'], ['drop', 'Drop'], ['flip', 'Flip'], ['grow', 'Grow'], ['fade', 'Fade'], ['blur', 'Blur'], ['spin', 'Spin'], ['none', 'None']]
+  const MOVES = [['roll', 'Roll'], ['drop', 'Drop'], ['flip', 'Flip'], ['grow', 'Grow'], ['fade', 'Fade'], ['blur', 'Blur'], ['spin', 'Spin'], ['slide', 'Slide'], ['stretch', 'Stretch'], ['tumble', 'Tumble'], ['flap', 'Departure board'], ['wheel', 'Meter wheels'], ['dots', 'Dissolve in dots'], ['scatter', 'Grains'], ['strips', 'Strips'], ['slice', 'Cut in half'], ['wipe', 'Wipe'], ['none', 'None']]
   const METER = [['curve', 'Number and curve'], ['number', 'Number'], ['bar', 'Bar'], ['ring', 'Ring']]
+  // The picked widget shows its animation once, when the preview has taken the change in.
+  function rehearse(name) { setTimeout(() => inside()?.querySelectorAll(`[data-widget="${CSS.escape(name)}"] time, [data-widget="${CSS.escape(name)}"] .figure b`).forEach(e => e.replay?.()), 700) }
+  // A few common icons at first. The search goes through the whole library, which is fetched once.
+  let library, asking, looking = ''
+  const named = (w, look) => ['clock', 'zone'].includes(w.show) ? look === 'number' : !['date', 'song', 'minute', 'contributions', ...PLACED].includes(w.show) && ['number', 'curve', 'range', 'outlook', 'sky', 'bar'].includes(look)
+  function icons(now, choose) {
+    const grid = el('div', { className: 'icons' }), box = el('input', { type: 'search', name: 'Icon', value: looking, placeholder: 'Search icons', ariaLabel: 'Search icons', autocomplete: 'off', spellcheck: false })
+    const one = (n, d, size) => el('button', { type: 'button', title: n, ariaLabel: n, className: d === now ? 'on' : '', onclick: () => choose(d, size) }, icon(d, size))
+    const show = () => {
+      const words = looking.toLowerCase().trim().split(/\s+/).filter(Boolean)
+      if (!words.length || !library) return grid.replaceChildren(...Object.entries(data.icons).map(([n, i]) => one(n, i.d, i.box)))
+      // Names that begin with the word come first, then names with it, then what it is about.
+      const found = []
+      for (const [key, [group, about, d]] of Object.entries(library)) { const brand = key.startsWith('brand:'), n = brand ? about : key.replaceAll('-', ' '), all = `${n} ${about} ${group}`.toLowerCase(); if (words.every(x => all.includes(x))) found.push([n.toLowerCase().startsWith(words[0]) ? 0 : n.toLowerCase().includes(words[0]) ? 1 : 2, n, d, brand ? 24 : 256]) }
+      found.sort((a, b) => a[0] - b[0]); grid.replaceChildren(...found.slice(0, 140).map(f => one(f[1], f[2], f[3]))); if (!found.length) grid.textContent = 'Nothing found'
+    }
+    box.oninput = () => { looking = box.value; show(); if (!library) { asking ||= fetch('/builder/icons').then(r => r.json()).then(all => { library = all }).catch(() => { asking = null }); asking.then(show) } }
+    show(); return el('div', { className: 'finder' }, [box, grid])
+  }
   // What a widget did before you changed what it does, so changing back brings it back.
   const before = {}
   const WITH = { countdown: '2027-01-01', zone: 'Asia/Tokyo', disk: 'C:', note: '', weather: '', progress: 'year', picture: 'earth' }
@@ -452,7 +471,7 @@
     // How it looks on this page. Choosing something fixes the page's layout, as moving does.
     const mine = p.layout?.[name] || {}, dress = changes => { const layout = layoutNow(); if (layout[name]) change({ layout: { ...layout, [name]: { ...layout[name], ...changes } } }) }
     const looks = { clock: CLOCK, zone: [CLOCK[1], CLOCK[0], ...CLOCK.slice(2)], date: [['number', 'Large day'], ['text', 'Whole date']], song: [['side', 'Cover and text'], ['wide', 'Large cover'], ['text', 'Text'], ['cover', 'Cover']],
-      cpu: METER, gpu: METER, ram: METER, disk: METER.slice(1), vram: METER.slice(1), rain: METER.slice(1), air: METER.slice(1), weather: [['number', 'Temperature'], ['range', 'With high and low'], ['outlook', 'With the sky']], moon: [['ball', 'Moon'], ['name', 'With its phase']], progress: [['dots', 'Dots'], ...METER.slice(1)], spectrum: [['bars', 'Bars'], ['middle', 'From the middle'], ['blocks', 'Blocks'], ['wave', 'Wave']], picture: [['fill', 'Fill'], ['whole', 'Whole picture']] }[w.show] || (w.show ? null : [['both', 'Icon and name'], ['icon', 'Icon'], ['name', 'Name']])
+      cpu: METER, gpu: METER, ram: METER, disk: METER.slice(1), vram: METER.slice(1), rain: METER.slice(1), air: METER.slice(1), weather: [['number', 'Temperature'], ['range', 'With high and low'], ['outlook', 'With the sky'], ['sky', 'With a picture of the sky']], moon: [['ball', 'Moon'], ['name', 'With its phase']], progress: [['dots', 'Dots'], ...METER.slice(1)], spectrum: [['bars', 'Bars'], ['middle', 'From the middle'], ['blocks', 'Blocks'], ['wave', 'Wave']], picture: [['fill', 'Fill'], ['whole', 'Whole picture']] }[w.show] || (w.show ? null : [['both', 'Icon and name'], ['icon', 'Icon'], ['name', 'Name']])
     const color = input(mine.color || '#ececec', v => { const e = inside().querySelector(`[data-widget="${CSS.escape(name)}"]`); e?.style.setProperty('--text', v); clearTimeout(color.wait); color.wait = setTimeout(() => dress({ color: v }), 300) }, { type: 'color' })
     const more = { countdown: ['Date', { type: 'date' }], disk: ['Drive'], weather: ['Place'], note: ['Text'] }[w.show]
     const extra = w.show === 'progress' ? field('Of', select(w.with || 'year', [['day', 'The day'], ['week', 'The week'], ['month', 'The month'], ['year', 'The year']], v => set({ with: v })))
@@ -461,9 +480,10 @@
       : more ? field(more[0], w.show === 'note' ? el('textarea', { value: w.with || '', rows: 4, oninput: e => write({ with: e.target.value }) }) : input(w.with || '', v => write({ with: v }), more[1]))
       : w.show === 'zone' && field('Place', select(w.with, Intl.supportedValuesOf('timeZone').map(z => [z, z.split('/').reverse().join(', ').replaceAll('_', ' ')]).sort((a, b) => a[1] < b[1] ? -1 : 1), v => { const { name: _, ...now } = widget(); save('widget', name, { ...now, with: v, label: v.split('/').pop().replaceAll('_', ' ') }) }))
     return [extra, looks && field('Look', select(mine.look || looks[0][0], looks, look => dress({ look }))),
+      ['clock', 'zone'].includes(w.show) && mine.look === 'analog' && field('Second hand', select(mine.move || 'roll', [['roll', 'Ticks'], ['smooth', 'Glides'], ['swing', 'Swings']], move => dress({ move }))),
       // Millisecond and analog clocks already move all the time.
-      ['clock', 'zone'].includes(w.show) && !['thousandths', 'analog'].includes(mine.look) && field('Animation', select(mine.move || 'roll', MOVES, move => dress({ move }))),
-      w.show && !['clock', 'zone', 'date', 'song', 'minute', 'contributions', ...PLACED].includes(w.show) && ['number', 'curve', 'range', 'outlook'].includes(mine.look || looks?.[0][0] || 'number') && field('Animation', select(mine.move || 'none', MOVES, move => dress({ move: move === 'none' ? undefined : move }))),
+      ['clock', 'zone'].includes(w.show) && !['thousandths', 'analog'].includes(mine.look) && field('Animation', select(mine.move || 'roll', MOVES, move => { dress({ move }); rehearse(name) })),
+      w.show && !['clock', 'zone', 'date', 'song', 'minute', 'contributions', ...PLACED].includes(w.show) && ['number', 'curve', 'range', 'outlook', 'sky'].includes(mine.look || looks?.[0][0] || 'number') && field('Animation', select(mine.move || 'none', MOVES, move => { dress({ move: move === 'none' ? undefined : move }); rehearse(name) })),
       w.show === 'song' && mine.look !== 'text' && field('Animation', select(mine.move || '', [['', 'None'], ['zoom', 'Slow zoom']], move => dress({ move: move || undefined }))),
       ['clock', 'zone'].includes(w.show) && ['plain', 'number', 'long', 'thousandths'].includes(mine.look || looks[0][0]) && field('Between the numbers', select(mine.sep || ':', [[':', '12:30'], ['.', '12.30'], [',', '12,30'], ['·', '12·30'], ['-', '12-30'], [' ', '12 30']], sep => dress({ sep }))),
       !['contributions', 'minute', 'volume', 'calendar', 'forecast', 'days', 'sun', 'spectrum', 'picture'].includes(w.show) && field('Side', select(mine.align || '', [['', 'Left'], ['center', 'Middle'], ['right', 'Right']], align => dress({ align: align || undefined }))),
@@ -473,7 +493,7 @@
       field('Name', input(w.label, label => write({ label }))),
       field('Does', select(kind, [['open', 'Opens'], ['key', 'Presses keys'], ['do', 'Controls'], ['minutes', 'Timer'], ['show', 'Shows']], retype)),
       field({ open: 'Program or website', key: 'Keys', do: 'What', minutes: 'Minutes', show: 'What' }[kind], value), value.found,
-      kind !== 'show' && el('div', { className: 'icons' }, Object.entries(data.icons).map(([n, i]) => el('button', { type: 'button', title: n, ariaLabel: n, className: i.d === w.icon ? 'on' : '', onclick: () => set({ icon: i.d, box: i.box }) }, icon(i.d, i.box)))),
+      kind !== 'show' ? icons(w.icon, (d, box) => set({ icon: d, box })) : named(w, mine.look || looks?.[0][0] || 'number') && [button(w.badge ? 'Remove the icon' : 'Add an icon', () => w.badge ? set({ badge: undefined }) : set({ badge: { d: data.icons.clock.d, box: data.icons.clock.box } })), w.badge && el('div', { style: 'margin-top: 12px' }, icons(w.badge.d, (d, box) => set({ badge: { d, box } })))],
       el('div', { className: 'row', style: 'margin-top: 14px' },
         button('Remove from page', () => { const gone = picked; picked = ''; const p = data.pages[page], { [gone]: _, ...layout } = p.layout || {}; change({ widgets: p.widgets.filter(x => x !== gone), ...p.layout && { layout } }) }),
         button('Delete', () => { if (confirm(`Delete the widget ${widget().label} from every page?`)) { picked = ''; send({ op: 'delete', kind: 'widget', name }) } }))]
@@ -552,6 +572,7 @@
       field('Background', select(s.field || '', [['', 'Waves'], ...BACKS()], field => setting({ field })), addPicture(f => setting({ field: 'own:' + f }))),
       field('Language', select(lang.code, data.languages.map(l => [l.code, l.name]), language => setting({ language }))),
       field('Red at night', select(s.night || '', [['', 'Never'], ['20-7', '20 to 7'], ['21-7', '21 to 7'], ['22-7', '22 to 7'], ['23-8', '23 to 8'], ['0-24', 'Always']], night => setting({ night }))),
+      field('Black screen when you are away', select(s.rest || '', [['5', 'After 5 minutes'], ['', 'After 10 minutes'], ['30', 'After 30 minutes'], ['60', 'After an hour'], ['off', 'Never']], rest => setting({ rest }))),
       field('Announce new projects', select(s.announce || '', [['', 'Yes'], ['off', 'No']], announce => setting({ announce })))),
       el('div', { className: 'row' }, button(words ? 'Close words' : 'Edit words', () => { words = !words; draw() }),
         words && button('Copy language', () => {
@@ -584,7 +605,7 @@
     if (tab === 'Pages') {
       part('strip', [page, data.pages.map(p => [p.file, p.title])], pageStrip)
       part('middle', [p.file, p.widgets, p.layout, data.widgets.map(({ label, open, key, minutes, with: _, ...w }) => [w, typeof open, typeof key, typeof minutes, p.widgets?.includes(w.name) ? 0 : label])], pageMiddle)
-      part('side', [p.file, w && p.widgets?.includes(picked) ? [picked, typeOf(w), w.do, w.show, w.show === 'zone' && w.with, w.icon, p.layout?.[picked]?.look, p.layout?.[picked]?.sep, p.layout?.[picked]?.move, p.layout?.[picked]?.font, p.layout?.[picked]?.digits, p.layout?.[picked]?.align, !!p.layout?.[picked]?.color] : [!!p.layout, p.field, p.widgets?.length]], pageSide)
+      part('side', [p.file, w && p.widgets?.includes(picked) ? [picked, typeOf(w), w.do, w.show, w.show === 'zone' && w.with, w.icon, w.badge?.d, p.layout?.[picked]?.look, p.layout?.[picked]?.sep, p.layout?.[picked]?.move, p.layout?.[picked]?.font, p.layout?.[picked]?.digits, p.layout?.[picked]?.align, !!p.layout?.[picked]?.color] : [!!p.layout, p.field, p.widgets?.length]], pageSide)
     } else if (tab === 'Skins') {
       part('strip', [skin, data.skins], skinStrip); part('middle', data.skins[skin].name, skinMiddle); part('side', [skin, data.skins.length, document.activeElement?.closest('#side') ? '' : data.skins[skin].name], skinSide)
     } else if (tab === 'Fonts') {
