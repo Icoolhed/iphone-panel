@@ -163,8 +163,8 @@
   }
   // A page has 12 columns and 6 rows. A widget is moved by pulling it and resized by its corner, right in the preview.
   const COLS = 12, ROWS = 6, hits = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
-  const sizes = { clock: [6, 2], date: [3, 2], cpu: [4, 3], gpu: [4, 3], ram: [4, 3], song: [7, 2], contributions: [12, 3], minute: [12, 1], volume: [6, 1], mixer: [6, 4], chatmix: [6, 1], stopwatch: [4, 2], note: [6, 2], calendar: [4, 4], net: [4, 2], countdown: [4, 2], zone: [4, 2], uptime: [4, 2], forecast: [6, 3], days: [6, 3], sun: [4, 3], moon: [3, 3], progress: [6, 2], spectrum: [6, 2], picture: [4, 3] }
-  const small = { cpu: [2, 1], gpu: [2, 1], ram: [2, 1], clock: [2, 1], song: [3, 1], contributions: [6, 2], minute: [2, 1], volume: [2, 1], mixer: [4, 3], chatmix: [3, 1], calendar: [3, 3], forecast: [4, 2], days: [3, 2], sun: [3, 2], moon: [2, 2], progress: [2, 1], spectrum: [2, 1], picture: [2, 2] }
+  const sizes = { clock: [6, 2], date: [3, 2], cpu: [4, 3], gpu: [4, 3], ram: [4, 3], song: [7, 2], psgame: [7, 2], contributions: [12, 3], minute: [12, 1], volume: [6, 1], mixer: [6, 4], chatmix: [6, 1], stopwatch: [4, 2], note: [6, 2], calendar: [4, 4], net: [4, 2], countdown: [4, 2], zone: [4, 2], uptime: [4, 2], forecast: [6, 3], days: [6, 3], sun: [4, 3], moon: [3, 3], progress: [6, 2], spectrum: [6, 2], picture: [4, 3] }
+  const small = { cpu: [2, 1], gpu: [2, 1], ram: [2, 1], clock: [2, 1], song: [3, 1], psgame: [3, 1], contributions: [6, 2], minute: [2, 1], volume: [2, 1], mixer: [4, 3], chatmix: [3, 1], calendar: [3, 3], forecast: [4, 2], days: [3, 2], sun: [3, 2], moon: [2, 2], progress: [2, 1], spectrum: [2, 1], picture: [2, 2] }
   const least = name => { const w = data.widgets.find(w => w.name === name); return small[w?.show] || (w?.show ? [2, 1] : [1, 1]) }
   // These have no place of their own on a page that arranges itself, so it gets a fixed layout.
   const BACKS = () => [['lines', 'Contour lines'], ['stars', 'Stars'], ['snow', 'Snow'], ['fire', 'Fire'], ['planet', 'Planet'], ['aurora', 'Northern lights'], ['smoke', 'Smoke'], ['silk', 'Silk'], ['drops', 'Melting drops'], ['rain', 'Rain on a window'], ['hole', 'Black hole'], ['sound', 'Sound'], ['cover', 'Cover of the song'], ['earth', 'The earth now'], ['sun', 'The sun now'], ...data.pictures.map(f => ['own:' + f, bareName(f)]), ['off', 'Off']]
@@ -186,7 +186,7 @@
     } })
     return el('div', { style: 'margin: -4px 0 12px' }, button('Add picture or film', () => file.click()), file)
   }
-  const PLACED = ['volume', 'mixer', 'chatmix', 'stopwatch', 'note', 'calendar', 'minute', 'forecast', 'days', 'sun', 'moon', 'progress', 'spectrum', 'picture']
+  const PLACED = ['volume', 'mixer', 'chatmix', 'stopwatch', 'note', 'calendar', 'minute', 'forecast', 'days', 'sun', 'moon', 'progress', 'spectrum', 'picture', 'psgame']
   // The free place nearest to where it wants to be, smaller if it has to.
   function room(taken, [x, y, w, h], [minW, minH]) {
     for (let cut = 0; cut < 12; cut++) {
@@ -370,7 +370,8 @@
   }
   const GITHUB = ['contributions', 'today', 'streak', 'year', 'prs']
   const SKY = ['weather', 'forecast', 'days', 'sun', 'moon', 'feels', 'rain', 'wind', 'air']
-  const kinds = [['Shows', w => w.show && !GITHUB.includes(w.show) && !SKY.includes(w.show)], ['Weather and sky', w => SKY.includes(w.show)], ['GitHub', w => GITHUB.includes(w.show)], ['Sound and lock', w => w.do], ['Windows', w => w.key], ['Timers', w => w.minutes], ['Opens', w => w.open !== undefined]]
+  const PSN = ['psgame', 'pslevel', 'pstrophies', 'psplatinum', 'pshours', 'psset']
+  const kinds = [['PlayStation', w => PSN.includes(w.show)], ['Shows', w => w.show && !PSN.includes(w.show) && !GITHUB.includes(w.show) && !SKY.includes(w.show)], ['Weather and sky', w => SKY.includes(w.show)], ['GitHub', w => GITHUB.includes(w.show)], ['Sound and lock', w => w.do], ['Windows', w => w.key], ['Timers', w => w.minutes], ['Opens', w => w.open !== undefined]]
   // Widgets kept for later, with the look they had. The same thing is never kept twice.
   const flat = o => JSON.stringify(Object.entries(o).filter(([k, v]) => v !== undefined && k !== 'name' && k !== 'at').sort((a, b) => a[0] < b[0] ? -1 : 1))
   const keptAs = (w, place) => data.saved.findIndex(s => flat(s.widget) === flat(w) && flat(s.place) === flat(place))
@@ -494,12 +495,13 @@
     const value = kind === 'do' ? select(w.do, [['mute', 'Mute'], ['mic', 'Mute mic'], ['play', 'Play / pause'], ['next', 'Next'], ['prev', 'Previous'], ['volup', 'Volume up'], ['voldown', 'Volume down'], ['lock', 'Lock PC']], v => set({ do: v }))
       : kind === 'show' ? select(w.show, [['clock', 'Time'], ['date', 'Date'], ['cpu', 'Processor'], ['gpu', 'Graphics'], ['ram', 'Memory'], ['song', 'Now playing'], ['minute', 'Minute line'], ['contributions', 'GitHub days'], ['today', 'GitHub today'], ['streak', 'GitHub streak'], ['year', 'GitHub total'], ['prs', 'GitHub pull requests'],
         ['weather', 'Weather'], ['calendar', 'Calendar'], ['countdown', 'Days until'], ['zone', 'Time elsewhere'], ['stopwatch', 'Stopwatch'], ['volume', 'Volume'], ['mixer', 'Sonar mixer'], ['chatmix', 'Sonar ChatMix'], ['note', 'Note'], ['net', 'Network speed'], ['disk', 'Disk space'], ['uptime', 'Time since start'],
-        ['forecast', 'Next hours'], ['days', 'Next days'], ['sun', 'Sunrise and sunset'], ['moon', 'Moon'], ['feels', 'Feels like'], ['rain', 'Chance of rain'], ['wind', 'Wind'], ['air', 'Air quality'], ['progress', 'Time passed'], ['spectrum', 'Sound'], ['picture', 'Picture'], ['ping', 'Ping'], ['vram', 'Graphics memory'], ['watts', 'Graphics power']], v => set({ show: v, with: WITH[v] }))
+        ['forecast', 'Next hours'], ['days', 'Next days'], ['sun', 'Sunrise and sunset'], ['moon', 'Moon'], ['feels', 'Feels like'], ['rain', 'Chance of rain'], ['wind', 'Wind'], ['air', 'Air quality'], ['progress', 'Time passed'], ['spectrum', 'Sound'], ['picture', 'Picture'], ['ping', 'Ping'], ['vram', 'Graphics memory'], ['watts', 'Graphics power'],
+        ['psgame', 'PlayStation game'], ['pslevel', 'PlayStation level'], ['pstrophies', 'PlayStation trophies'], ['psplatinum', 'PlayStation platinum'], ['pshours', 'PlayStation hours'], ['psset', 'PlayStation trophy progress']], v => set({ show: v, with: WITH[v] }))
       : kind === 'minutes' ? input(w.minutes, v => write({ minutes: Math.max(1, Number(v) || 1) }), { type: 'number', min: 1 })
       : kind === 'open' ? opens(w, name, write) : input(w[kind], v => write({ [kind]: v }))
     // How it looks on this page. Choosing something fixes the page's layout, as moving does.
     const mine = p.layout?.[name] || {}, dress = changes => { const layout = layoutNow(); if (layout[name]) change({ layout: { ...layout, [name]: { ...layout[name], ...changes } } }) }
-    const looks = { ...w.with && { volume: [['across', 'Lying down'], ['up', 'Standing up']] }, clock: CLOCK, zone: [CLOCK[1], CLOCK[0], ...CLOCK.slice(2)], date: [['number', 'Large day'], ['text', 'Whole date']], song: [['side', 'Cover and text'], ['wide', 'Large cover'], ['text', 'Text'], ['cover', 'Cover']],
+    const looks = { ...w.with && { volume: [['across', 'Lying down'], ['up', 'Standing up']] }, clock: CLOCK, zone: [CLOCK[1], CLOCK[0], ...CLOCK.slice(2)], date: [['number', 'Large day'], ['text', 'Whole date']], psgame: [['side', 'Cover and text'], ['text', 'Text'], ['cover', 'Cover']], song: [['side', 'Cover and text'], ['wide', 'Large cover'], ['text', 'Text'], ['cover', 'Cover']],
       cpu: METER, gpu: METER, ram: METER, disk: METER.slice(1), vram: METER.slice(1), rain: METER.slice(1), air: METER.slice(1), weather: [['number', 'Temperature'], ['range', 'With high and low'], ['outlook', 'With the sky'], ['sky', 'With a picture of the sky']], moon: [['ball', 'Moon'], ['name', 'With its phase']], progress: [['dots', 'Dots'], ...METER.slice(1)], spectrum: [['bars', 'Bars'], ['middle', 'From the middle'], ['blocks', 'Blocks'], ['wave', 'Wave']], picture: [['fill', 'Fill'], ['whole', 'Whole picture']] }[w.show] || (w.show ? null : [['both', 'Icon and name'], ['icon', 'Icon'], ['name', 'Name']])
     const color = input(mine.color || '#ececec', v => { const e = inside().querySelector(`[data-widget="${CSS.escape(name)}"]`); e?.style.setProperty('--text', v); clearTimeout(color.wait); color.wait = setTimeout(() => dress({ color: v }), 300) }, { type: 'color' })
     const more = { countdown: ['Date', { type: 'date' }], disk: ['Drive'], weather: ['Place'], note: ['Text'] }[w.show]
@@ -519,7 +521,7 @@
       ['clock', 'zone'].includes(w.show) && ['plain', 'number', 'long', 'thousandths'].includes(mine.look || looks[0][0]) && field('Between the numbers', select(mine.sep || ':', [[':', '12:30'], ['.', '12.30'], [',', '12,30'], ['·', '12·30'], ['-', '12-30'], [' ', '12 30']], sep => dress({ sep }))),
       !['contributions', 'minute', 'volume', 'mixer', 'chatmix', 'calendar', 'forecast', 'days', 'sun', 'spectrum', 'picture'].includes(w.show) && field('Side', select(mine.align || '', [['', 'Left'], ['center', 'Middle'], ['right', 'Right']], align => dress({ align: align || undefined }))),
       !['sun', 'spectrum', 'picture'].includes(w.show) && field('Font', select(mine.font || '', [['', 'Same as the page'], ...data.fonts.map(f => [f.id, `${f.group}: ${f.name}`])], font => dress({ font: font || undefined }))),
-      (['clock', 'zone', 'cpu', 'gpu', 'ram', 'disk', 'net', 'uptime', 'countdown', 'weather', 'date', 'today', 'streak', 'year', 'prs', 'feels', 'rain', 'wind', 'air', 'ping', 'vram', 'watts', 'progress'].includes(w.show) && !['dots', 'analog', 'words', 'text', 'bar', 'ring'].includes(mine.look)) && field('Numbers', select(mine.digits || '', [['', '0 1 2 3'], ['han', '〇 一 二 三'], ['formal', '零 壹 贰 叁'], ['arabic', '٠ ١ ٢ ٣'], ['hindi', '० १ २ ३'], ['thai', '๐ ๑ ๒ ๓']], digits => dress({ digits: digits || undefined }))),
+      (['clock', 'zone', 'cpu', 'gpu', 'ram', 'disk', 'net', 'uptime', 'countdown', 'weather', 'date', 'today', 'streak', 'year', 'prs', 'feels', 'rain', 'wind', 'air', 'ping', 'vram', 'watts', 'progress', 'pslevel', 'pstrophies', 'psplatinum', 'pshours', 'psset'].includes(w.show) && !['dots', 'analog', 'words', 'text', 'bar', 'ring'].includes(mine.look)) && field('Numbers', select(mine.digits || '', [['', '0 1 2 3'], ['han', '〇 一 二 三'], ['formal', '零 壹 贰 叁'], ['arabic', '٠ ١ ٢ ٣'], ['hindi', '० १ २ ३'], ['thai', '๐ ๑ ๒ ๓']], digits => dress({ digits: digits || undefined }))),
       field('Color', color), mine.color && el('div', { style: 'margin: -4px 0 12px' }, button('Color from the skin', () => dress({ color: undefined }))),
       field('Name', input(w.label, label => write({ label }))),
       field('Does', select(kind, [['open', 'Opens'], ['key', 'Presses keys'], ['do', 'Controls'], ['minutes', 'Timer'], ['show', 'Shows']], retype)),

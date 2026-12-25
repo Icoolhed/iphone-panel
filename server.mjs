@@ -8,6 +8,7 @@ import { local, fonts, builder as makeBuilder, arranged, pictures } from './buil
 import { projects as makeProjects } from './projects.mjs'
 import github from './github.mjs'
 import weather from './weather.mjs'
+import playstation from './psn.mjs'
 import * as sonar from './sonar.mjs'
 import { execFile, spawn, spawnSync } from 'node:child_process'
 import net from 'node:net'
@@ -118,6 +119,15 @@ setInterval(async () => {
   if (Date.now() < githubNext || Date.now() - lastSeen > 10000 || !list('widgets', '.json').some(f => /^(today|streak|year|prs|contributions)$/.test(json('widgets/' + f, {}).show))) return
   githubNext = Date.now() + 300000
   try { state.github = await github() } catch (e) { githubNext = Date.now() + 60000; console.error('github:', e.message.split('\n')[0]) }
+}, 2000)
+
+// PlayStation is asked every half minute while a page shows it.
+const psn = playstation()
+let psnNext = 0
+setInterval(async () => {
+  if (Date.now() < psnNext || Date.now() - lastSeen > 10000 || !shown().some(w => /^ps/.test(w.show))) return
+  psnNext = Date.now() + 30000
+  try { state.psn = await psn() } catch (e) { psnNext = Date.now() + 60000; console.error('playstation:', e.message) }
 }, 2000)
 
 // Hands over to a fresh copy of itself, but only if the new code can be read.

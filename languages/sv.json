@@ -100,6 +100,16 @@
     "Graphics memory": "Grafikminne",
     "Graphics power": "Grafikeffekt",
     "The year": "Året",
-    "Picture": "Bild"
+    "Picture": "Bild",
+    "Not signed in": "Inte inloggad",
+    "Playing now": "Spelar nu",
+    "Online": "Online",
+    "Offline": "Offline",
+    "Played": "Spelat",
+    "Trophies": "Troféer",
+    "Level": "Nivå",
+    "Platinum": "Platina",
+    "Hours": "Timmar",
+    "Progress": "Klart"
   }
 }

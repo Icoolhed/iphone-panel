@@ -61,3 +61,9 @@ Repot är publikt sedan 2026-12-25. `main` och `sidor-och-skins` är på samma v
 - The phone goes black, but for a dim clock that moves each minute, when neither the computer (`idle` in `helper.ps1`) nor the panel has been used for `rest` minutes (`settings.json`, 10 if empty, `off` for never). The first touch only wakes it. A timer that ends wakes it too.
 - In `lib/field.js`, never multiply `t` by something that changes with time or load. The product jumps, and further the longer the panel has been on. Add it up instead, like `fall`, or use a sum whose slope is always positive, like the rain.
 - Animations for numbers: simple ones are two states in `MOVES`, the others are functions in `SHOWS` (`lib/buttons.js`). Their names are in `MOVES` in `builder.html`.
+
+## PlayStation
+
+- `psn.mjs` läser nivå, platina, speltid och spelet just nu från Sonys inofficiella apptjänst. `psn-login.mjs` loggar in; bara förnyelsenyckeln sparas, i `~/.secrets/psn.json`. Läs aldrig den filen.
+- Widgetar `ps-*`, sidan `27-playstation.json` och en färdig sida i `presets.json`.
+- Testat med påhittade svar. Inte testat med ett riktigt konto eller riktiga omslag. Servern måste startas om.
