@@ -52,15 +52,60 @@ using System.Runtime.InteropServices;
 namespace Panel {
   [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class Enumerator {}
   [Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-  interface IEnumerator { int Skip(); [PreserveSig] int GetDefault(int flow, int role, out IDevice device); }
+  interface IEnumerator { [PreserveSig] int EnumAudioEndpoints(int flow, int states, out ICollection all); [PreserveSig] int GetDefault(int flow, int role, out IDevice device); }
+  [Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface ICollection { [PreserveSig] int GetCount(out int count); [PreserveSig] int Item(int i, out IDevice device); }
+  [StructLayout(LayoutKind.Sequential)] struct PropertyKey { public Guid Id; public int Number; }
+  [StructLayout(LayoutKind.Sequential)] struct Variant { public short Type, A, B, C; public IntPtr Value, Rest; }
+  [Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IStore { int A(); int B(); [PreserveSig] int GetValue(ref PropertyKey key, out Variant value); }
   [Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-  interface IDevice { [PreserveSig] int Activate(ref Guid id, int context, IntPtr args, [MarshalAs(UnmanagedType.IUnknown)] out object result); }
+  interface IDevice { [PreserveSig] int Activate(ref Guid id, int context, IntPtr args, [MarshalAs(UnmanagedType.IUnknown)] out object result);
+    [PreserveSig] int OpenPropertyStore(int access, out IStore store); [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id); }
   [Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
   interface IVolume { int A(); int B(); int C(); int D(); [PreserveSig] int SetLevel(float level, IntPtr context); int F();
     [PreserveSig] int GetLevel(out float level); int H(); int I(); int J(); int K();
     [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, IntPtr context);
     [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute); }
   public static class Audio {
+    static IVolume Volume(IDevice device) { object result; Guid id = typeof(IVolume).GUID; Marshal.ThrowExceptionForHR(device.Activate(ref id, 23, IntPtr.Zero, out result)); return (IVolume)result; }
+    [DllImport("ole32.dll")] static extern int PropVariantClear(ref Variant value);
+    static string Name(IDevice device) {
+      IStore store; Variant v; var key = new PropertyKey { Id = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), Number = 14 };
+      if (device.OpenPropertyStore(0, out store) != 0 || store.GetValue(ref key, out v) != 0) return "";
+      string name = v.Type == 31 ? Marshal.PtrToStringUni(v.Value) : ""; PropVariantClear(ref v); return name;
+    }
+    // Programs like SteelSeries Sonar send each kind of sound to a device of its own, so muting the default one leaves the rest playing.
+    // Everything that plays is muted. The devices that carry a microphone's sound to other programs are left alone.
+    static System.Collections.Generic.Dictionary<string, IVolume> Speakers() {
+      var found = new System.Collections.Generic.Dictionary<string, IVolume>(); ICollection all; int n;
+      Marshal.ThrowExceptionForHR(((IEnumerator)new Enumerator()).EnumAudioEndpoints(0, 1, out all)); all.GetCount(out n);
+      for (int i = 0; i < n; i++) try {
+        IDevice d; string id; if (all.Item(i, out d) != 0 || d.GetId(out id) != 0) continue;
+        if (Name(d).IndexOf("microphone", StringComparison.OrdinalIgnoreCase) < 0) found[id] = Volume(d);
+      } catch (COMException) {}
+      return found;
+    }
+    static bool Is(IVolume v) { bool m; return v.GetMute(out m) == 0 && m; }
+    static System.Collections.Generic.List<string> held = new System.Collections.Generic.List<string>();
+    static void Release(System.Collections.Generic.Dictionary<string, IVolume> all) {
+      // After a restart it is not known which ones were muted here, so all of them get their sound back.
+      foreach (var s in all) if (held.Count == 0 || held.Contains(s.Key)) s.Value.SetMute(false, IntPtr.Zero);
+      held.Clear(); Volume(0, 1).SetMute(false, IntPtr.Zero);
+    }
+    public static bool AllMuted() {
+      if (!Muted(0)) { if (held.Count > 0) Release(Speakers()); return false; } // The sound was turned on again from the keyboard.
+      if (held.Count > 0) return true;
+      foreach (var s in Speakers().Values) if (!Is(s)) return false;
+      return true;
+    }
+    public static void ToggleAll() {
+      bool muted = AllMuted(); var all = Speakers();
+      if (muted) { Release(all); return; }
+      Volume(0, 1).SetMute(true, IntPtr.Zero);
+      IDevice main; string id = ""; if (((IEnumerator)new Enumerator()).GetDefault(0, 1, out main) == 0) main.GetId(out id);
+      foreach (var s in all) if (s.Key == id || !Is(s.Value)) { held.Add(s.Key); s.Value.SetMute(true, IntPtr.Zero); }
+    }
     static IVolume Volume(int flow, int role) {
       IDevice device; object result; Guid id = typeof(IVolume).GUID;
       Marshal.ThrowExceptionForHR(((IEnumerator)new Enumerator()).GetDefault(flow, role, out device));
@@ -103,7 +148,7 @@ function Read-Art($thumbnail) {
   $m = New-Object IO.MemoryStream
   try { $s.CopyTo($m); [Convert]::ToBase64String($m.ToArray()) } finally { $s.Dispose() }
 }
-$keys = @{ volup = 0xAF; voldown = 0xAE; mute = 0xAD; play = 0xB3; next = 0xB0; prev = 0xB1 }
+$keys = @{ volup = 0xAF; voldown = 0xAE; play = 0xB3; next = 0xB0; prev = 0xB1 }
 while ($null -ne ($line = [Console]::In.ReadLine())) {
   $out = @{ title = ''; artist = ''; playing = $false }
   try {
@@ -111,6 +156,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       $out.command = $true
       [Panel.Keys]::keybd_event($keys[$line], 0, 1, [UIntPtr]::Zero)
       [Panel.Keys]::keybd_event($keys[$line], 0, 3, [UIntPtr]::Zero)
+    } elseif ($line -eq 'mute') { $out.command = $true; [Panel.Audio]::ToggleAll()
     } elseif ($line -eq 'mic') { $out.command = $true; [Panel.Audio]::ToggleMic()
     } elseif ($line -eq 'lock') { $out.command = $true; [void][Panel.Pc]::LockWorkStation()
     } elseif ($line.StartsWith('level ')) { $out.command = $true; [Panel.Audio]::SetLevel([int]$line.Substring(6))
@@ -128,7 +174,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
     } elseif ($line -eq 'front') { $out.command = $true; [void][Panel.Front]::Raise()
     } else {
       $out.idle = [Panel.Pc]::Idle()
-      try { $out.muted = [Panel.Audio]::Muted(0); $out.volume = [Panel.Audio]::Level(); $out.micMuted = [Panel.Audio]::Muted(1) } catch {}
+      try { $out.muted = [Panel.Audio]::AllMuted(); $out.volume = [Panel.Audio]::Level(); $out.micMuted = [Panel.Audio]::Muted(1) } catch {}
       # What has come and gone since the computer started, on the connection that leads out.
       try {
         if (-not $net -or $net.OperationalStatus -ne 'Up') { $net = [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | Where-Object { $_.OperationalStatus -eq 'Up' -and ($_.GetIPProperties().GatewayAddresses | Where-Object { $_.Address.ToString() -ne '0.0.0.0' }) } | Select-Object -First 1 }
