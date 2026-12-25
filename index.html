@@ -19,7 +19,7 @@
   :root { transition: --bg .35s, --text .35s, --dim .35s, --track .35s, --press .35s, --line .35s, --hot .35s, --hot-text .35s; }
   * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; background: var(--bg, #000); color: var(--text); overflow: hidden; touch-action: none;
-    font: 17px/1.25 var(--font); user-select: none; -webkit-user-select: none; }
+    font: 17px/1.25 var(--font); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   :root { --safe-top: env(safe-area-inset-top); --safe-right: env(safe-area-inset-right); --safe-bottom: env(safe-area-inset-bottom); --safe-left: env(safe-area-inset-left); }
   /* The preview has the margins of an iPhone on its side, and a font as wide as the iPhone's. */
   .preview { --safe-right: 47px; --safe-left: 47px; --safe-bottom: 21px; }
@@ -188,7 +188,7 @@
     if (app && app !== config.app) return location.reload()
     app = config.app
     // Known words are translated, names you have written yourself are shown as they are.
-    const { language, settings, fonts } = config, ctx = { font: id => fonts.find(f => f.id === id)?.css, t: word => language.words[word] || word, locale: language.locale, fit, soon, wake }
+    const { language, settings, fonts } = config, ctx = { font: id => fonts.find(f => f.id === id)?.css, t: word => language.words[word] || word, locale: language.locale, fit, soon, wake, claim }
     const [text, numbers] = await Promise.all([settings.font, settings.numbers].map(id => font(fonts.find(f => f.id === id))))
     await Promise.all(fonts.map(font))
     if (trial) await font({ id: 'inter', faces: config.inter })
@@ -325,6 +325,19 @@
   // Swipes follow the finger, like on the iPhone: drag back to cancel, flick to go on, catch it mid-flight.
   // They only start away from the bottom edge, which has the iPhone's own gesture.
   let drag, swiped, held, wait
+  // A control on the page asks for the finger. It gets it unless the page is already moving.
+  const claim = () => { if (drag?.axis) return false; drag = null; return true }
+  // Two quick taps make the iPhone show its magnifying glass. The second one is kept from the iPhone, and pressed here instead.
+  let tapped = -9999, second
+  document.addEventListener('touchstart', e => {
+    const t = e.touches[0]; second = null
+    if (e.touches.length === 1 && performance.now() - tapped < 700 && e.cancelable) { e.preventDefault(); second = { on: e.target, x: t.clientX, y: t.clientY } }
+    tapped = performance.now()
+  }, { passive: false })
+  document.addEventListener('touchend', e => {
+    const t = e.changedTouches[0], s = second; tapped = performance.now(); second = null
+    if (s && Math.hypot(t.clientX - s.x, t.clientY - s.y) < 18) s.on.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: t.clientX, clientY: t.clientY }))
+  })
   const letGo = () => { clearTimeout(wait); held?.classList.remove('press'); held = null }
   // A swipe that ends on a button must not press it.
   addEventListener('click', e => { if (swiped) e.stopPropagation() }, true)
@@ -341,7 +354,7 @@
     const off = new DOMMatrix(getComputedStyle($('track')).transform).m41 + (page + laps * names.length) * $('view').clientWidth
     const moving = Math.abs(off) > 24
     if (moving) { near(); letGo(); where('x', page - off / innerWidth); $('track').classList.add('drag'); place(off); swiped = true }
-    drag = { x: e.clientX - off, y: e.clientY, axis: moving ? 'x' : '', trail: [] }
+    drag = { x: e.clientX - off, y: e.clientY, axis: moving ? 'x' : '', trail: [], side: !!e.target.closest?.('[data-pull]') }
   })
   addEventListener('pointermove', e => {
     if (!drag || !e.isPrimary) return
@@ -350,7 +363,7 @@
       // A quick tap often slides a little, so a button holds on longer.
       if (Math.hypot(dx, dy) < (held ? 18 : 10)) return
       letGo()
-      drag.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : !built[page]?.project && e.clientX > innerWidth * .2 && e.clientX < innerWidth * .8 ? 'y' : 'no'
+      drag.axis = drag.side || Math.abs(dx) > Math.abs(dy) ? 'x' : !built[page]?.project && e.clientX > innerWidth * .2 && e.clientX < innerWidth * .8 ? 'y' : 'no'
       if (drag.axis === 'x') near()
       if (drag.axis !== 'no') { swiped = true; $('track').classList.add('drag') }
       drag.x = e.clientX; drag.y = e.clientY; dx = dy = 0
