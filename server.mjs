@@ -190,6 +190,14 @@ const mix = async () => { try { state.sonar = await sonar.levels() } catch { sta
 setInterval(() => {
   if (Date.now() - lastSeen < 10000 && Date.now() > mixNext && shown().some(w => /^(mixer|chatmix)$/.test(w.show) || (w.show === 'volume' && w.with))) mixing = mixing.then(mix)
 }, 1000)
+// A button that goes between two headphones. Each line of the widget is a device and its name, the usual one first.
+const pair = w => String(w.with || '').split('\n').map(l => l.split('|')[0].toLowerCase()).filter(Boolean)
+const whereTo = async () => { try { state.output = await sonar.output() } catch { state.output = null } }
+setInterval(() => { if (Date.now() - lastSeen < 10000 && shown().some(w => w.do === 'headphones')) mixing = mixing.then(whereTo) }, 2000)
+function swap(w) {
+  const [usual, other] = pair(w)
+  if (usual && other) mixing = mixing.then(async () => { try { await sonar.setOutput(await sonar.output() === usual ? other : usual) } catch (e) { console.error('sonar:', e.message) } await whereTo() })
+}
 function mixTo(channel, to) {
   const key = channel + (/^o/.test(to) ? ' mute' : ''), waiting = wishes.size > 0
   wishes.set(key, to)
@@ -325,6 +333,7 @@ function version(preview) {
 // A widget is a JSON file. The phone only sends its name, so it can only run what is on disk.
 function press(name) {
   const file = list('widgets', '.json').find(f => encodeURIComponent(f.slice(0, -5)) === name), w = file ? json('widgets/' + file) : projects.widgets().find(w => encodeURIComponent(w.name) === name)
+  if (w?.do === 'headphones') { swap(w); return true }
   const line = !w ? '' : w.do ? w.do : w.key ? 'key ' + w.key : w.open ? 'open ' + w.open : ''
   if (line) act(String(line).replace(/[\r\n]/g, ''))
   return !!line

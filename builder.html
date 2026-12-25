@@ -453,7 +453,7 @@
     save('saved', '', [...data.saved, { name: title, widget: w, place }])
   }
   // A button is the same button wherever it is, even if a program has changed its name since.
-  const does = w => JSON.stringify([w.do, w.key, w.open, w.minutes])
+  const does = w => JSON.stringify([w.do, w.key, w.open, w.minutes, w.do === 'headphones' ? w.with : undefined])
   function bring(s) {
     const p = data.pages[page], alike = data.widgets.filter(w => s.widget.show ? flat(w) === flat(s.widget) : !w.show && does(w) === does(s.widget))
     const there = !s.widget.show && alike.find(w => p.widgets.includes(w.name))
@@ -524,6 +524,17 @@
   // Write the name of a program and choose it in the list, or write a web address.
   let programs = []
   fetch('/builder/programs').then(r => r.ok ? r.json() : []).then(list => { programs = list; keys.side = ''; if (data && document.activeElement?.closest('#side') === null) draw() }).catch(() => {})
+  // Two places for the sound to come out, and what they are called on the phone.
+  let outputs = []
+  const listen = () => fetch('/builder/outputs').then(r => r.ok ? r.json() : []).then(list => { if (JSON.stringify(list) !== JSON.stringify(outputs)) { outputs = list; keys.side = ''; if (data && document.activeElement?.closest('#side') === null) draw() } }).catch(() => {})
+  listen()
+  function pairOf(w, set, write) {
+    const two = [0, 1].map(i => { const [id = '', ...n] = String(w.with || '').split('\n')[i]?.split('|') || []; return [id, n.join('|')] }), line = () => two.map(l => l.join('|')).join('\n')
+    const short = d => (/\((?:(?:Game|Chat)-)?(.+)\)$/.exec(d.name)?.[1] || d.name).replace(/\s+/g, ' ').slice(0, 24)
+    return two.flatMap(([id, n], i) => [
+      field(i ? 'And' : 'Between', select(id, [['', outputs.length ? 'Choose' : 'Sonar is not running'], ...outputs.map(d => [d.id, d.name.replace(/\s+/g, ' ')]), ...id && !outputs.some(d => d.id === id) ? [[id, n + ' (not connected)']] : []], v => { const d = outputs.find(d => d.id === v); two[i] = [v, d ? short(d) : '']; set({ with: line() }) })),
+      id && field('Called', input(n, v => { two[i][1] = v.replace(/[\r\n]/g, ''); write({ with: line() }) }))])
+  }
   function opens(w, name, write) {
     const known = () => programs.find(p => p.open === widget()?.open)?.name
     const box = el('input', { value: known() || (w.open === 'https://' ? '' : w.open), placeholder: 'Discord or youtube.com', autocomplete: 'off', spellcheck: false }), list = el('div', { className: 'found' })
@@ -569,7 +580,7 @@
     const clean = () => { const { name: _, ...now } = widget(); return now }
     const set = changes => save('widget', name, { ...clean(), ...changes }), write = changes => type('widget', name, { ...clean(), ...changes })
     const retype = t => { const { do: a, key, open, minutes, show, with: b, ...look } = clean(), was = before[name] ||= {}; was[kind] = { [kind]: w[kind], ...b !== undefined && { with: b } }; save('widget', name, { ...look, ...was[t] || { [t]: start[t] } }) }
-    const value = kind === 'do' ? select(w.do, [['mute', 'Mute'], ['mic', 'Mute mic'], ['play', 'Play / pause'], ['next', 'Next'], ['prev', 'Previous'], ['volup', 'Volume up'], ['voldown', 'Volume down'], ['lock', 'Lock PC']], v => set({ do: v }))
+    const value = kind === 'do' ? select(w.do, [['mute', 'Mute'], ['mic', 'Mute mic'], ['play', 'Play / pause'], ['next', 'Next'], ['prev', 'Previous'], ['volup', 'Volume up'], ['voldown', 'Volume down'], ['headphones', 'Switch headphones'], ['lock', 'Lock PC']], v => set({ do: v }))
       : kind === 'show' ? select(w.show, [['clock', 'Time'], ['date', 'Date'], ['cpu', 'Processor'], ['gpu', 'Graphics'], ['ram', 'Memory'], ['song', 'Now playing'], ['minute', 'Minute line'], ['contributions', 'GitHub days'], ['claude', "Claude's week"], ['claudeweek', 'Claude week, %'], ['claudeout', 'Claude runs out'], ['claudepace', 'Claude pace'], ['claudewords', 'Claude tokens today'], ['claudework', 'Claudes working'], ['today', 'GitHub today'], ['streak', 'GitHub streak'], ['year', 'GitHub total'], ['prs', 'GitHub pull requests'],
         ['next', 'Next event'], ['todo', 'To do'], ['up', 'Up or down'], ['printer', '3D printer'], ['weather', 'Weather'], ['calendar', 'Calendar'], ['countdown', 'Days until'], ['zone', 'Time elsewhere'], ['stopwatch', 'Stopwatch'], ['volume', 'Volume'], ['mixer', 'Sonar mixer'], ['chatmix', 'Sonar ChatMix'], ['note', 'Note'], ['net', 'Network speed'], ['disk', 'Disk space'], ['uptime', 'Time since start'],
         ['forecast', 'Next hours'], ['days', 'Next days'], ['sun', 'Sunrise and sunset'], ['moon', 'Moon'], ['feels', 'Feels like'], ['rain', 'Chance of rain'], ['wind', 'Wind'], ['air', 'Air quality'], ['progress', 'Time passed'], ['spectrum', 'Sound'], ['picture', 'Picture'], ['ping', 'Ping'], ['vram', 'Graphics memory'], ['watts', 'Graphics power'],
@@ -596,7 +607,7 @@
       : SKY.includes(w.show) && !['weather', 'moon'].includes(w.show) ? field('Place', input(w.with || '', v => write({ with: v }), { placeholder: 'Same as Weather' }))
       : more ? field(more[0], w.show === 'note' ? el('textarea', { value: w.with || '', rows: 4, oninput: e => write({ with: e.target.value }) }) : input(w.with || '', v => write({ with: v }), more[1]))
       : w.show === 'zone' && field('Place', select(w.with, Intl.supportedValuesOf('timeZone').map(z => [z, z.split('/').reverse().join(', ').replaceAll('_', ' ')]).sort((a, b) => a[1] < b[1] ? -1 : 1), v => { const { name: _, ...now } = widget(); save('widget', name, { ...now, with: v, label: v.split('/').pop().replaceAll('_', ' ') }) }))
-    return [!w.project && extra, looks && field('Look', select(mine.look || looks[0][0], looks, look => dress({ look }))),
+    return [!w.project && w.do === 'headphones' && pairOf(w, set, write), !w.project && extra, looks && field('Look', select(mine.look || looks[0][0], looks, look => dress({ look }))),
       ['clock', 'zone'].includes(w.show) && mine.look === 'analog' && field('Second hand', select(mine.move || 'roll', [['roll', 'Ticks'], ['smooth', 'Glides'], ['swing', 'Swings']], move => dress({ move }))),
       // Millisecond and analog clocks already move all the time.
       ['clock', 'zone'].includes(w.show) && !['thousandths', 'analog'].includes(mine.look) && field('Animation', select(mine.move || 'roll', MOVES, move => { dress({ move }); rehearse(name) })),
@@ -832,7 +843,7 @@
     if (tab === 'Pages') {
       part('strip', [page, s.hidden, showAway, data.pages.map(p => [p.file, p.title])], pageStrip)
       part('middle', [p.file, p.widgets, p.layout, data.saved, data.widgets.map(({ label, open, key, minutes, with: _, ...w }) => [w, typeof open, typeof key, typeof minutes, p.widgets?.includes(w.name) ? 0 : label])], pageMiddle)
-      part('side', [p.file, w && /^(next|printer)$/.test(w.show) && data.private, w && p.widgets?.includes(picked) && keptAs(w, p.layout?.[picked] || {}), w && p.widgets?.includes(picked) ? [picked, typeOf(w), w.do, w.show, ['zone', 'volume', 'mixer'].includes(w.show) && w.with, w.icon, w.badge?.d, p.layout?.[picked]?.look, p.layout?.[picked]?.sep, p.layout?.[picked]?.move, p.layout?.[picked]?.font, p.layout?.[picked]?.digits, p.layout?.[picked]?.align, !!p.layout?.[picked]?.color] : [!!p.layout, p.field, hidden().includes(p.file), p.widgets?.length, alone(p.file) && own[p.file], data.skins.map(s => s.name)]], pageSide)
+      part('side', [p.file, w && /^(next|printer)$/.test(w.show) && data.private, w && p.widgets?.includes(picked) && keptAs(w, p.layout?.[picked] || {}), w && p.widgets?.includes(picked) ? [picked, typeOf(w), w.do, w.do === 'headphones' && [outputs, w.with?.split('\n').map(l => l.split('|')[0])], w.show, ['zone', 'volume', 'mixer'].includes(w.show) && w.with, w.icon, w.badge?.d, p.layout?.[picked]?.look, p.layout?.[picked]?.sep, p.layout?.[picked]?.move, p.layout?.[picked]?.font, p.layout?.[picked]?.digits, p.layout?.[picked]?.align, !!p.layout?.[picked]?.color] : [!!p.layout, p.field, hidden().includes(p.file), p.widgets?.length, alone(p.file) && own[p.file], data.skins.map(s => s.name)]], pageSide)
     } else if (tab === 'Skins') {
       part('strip', [skin, data.skins, p?.file, p?.title, alone(p?.file)], skinStrip); part('middle', [data.skins[skin].name, !!inSkin(data.skins[skin].css, 'plate'), !!inSkin(data.skins[skin].css, 'edge'), ownCss, undos && data.undo, undos], skinMiddle); part('side', [skin, data.skins.length, document.activeElement?.closest('#side') ? '' : data.skins[skin].name], skinSide)
     } else if (tab === 'Shuffle') {

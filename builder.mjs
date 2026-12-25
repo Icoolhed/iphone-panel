@@ -1,6 +1,7 @@
 // The builder's side of the server: reads and writes the panel's files.
 // Only this computer can reach it, because a widget can open any program.
 import { load, store, todos } from './life.mjs'
+import { outputs } from './sonar.mjs'
 import fs from 'node:fs'
 import { execFile } from 'node:child_process'
 import path from 'node:path'
@@ -186,6 +187,7 @@ export function builder(dir, projects, restart, renamed) {
     const send = (code, type, body) => { res.writeHead(code, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' }); res.end(body) }
     if (req.method === 'GET' && !what) return send(200, 'text/html', read('builder.html'))
     if (req.method === 'GET' && what === 'programs') return programs().then(list => send(200, 'application/json', JSON.stringify(list)))
+    if (req.method === 'GET' && what === 'outputs') return outputs().catch(() => []).then(list => send(200, 'application/json', JSON.stringify(list)))
     if (req.method === 'GET' && what === 'icons') return send(200, 'application/json', read('icon-library.json'))
     if (req.method === 'GET' && what === 'api') return send(200, 'application/json', JSON.stringify(all()))
     // Browsers always say where a POST comes from. Only the builder's own page may change files.

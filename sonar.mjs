@@ -36,4 +36,15 @@ export async function levels() {
 // Sonar scales the other channels with the master, and at 0 it forgets how they differed. So the master stops at 1, and muting makes it silent.
 export const setLevel = (channel, level) => call(`/volumeSettings/classic/${channel}/Volume/${Math.max(channel === 'master' ? 1 : 0, level) / 100}`, 'PUT')
 export const setBalance = to => call(`/v1/chatMix?balance=${to / 100}`, 'PUT')
+// Where the sound comes out. Sonar's own channels are left out: they are what it plays from, not to.
+const OUT = ['game', 'chat', 'media', 'aux'], DEVICE = /^\{0\.0\.0\.0{8}\}\.\{[0-9a-f-]{36}\}$/i
+export const outputs = async () => (await call('/audioDevices')).filter(d => d.dataFlow === 'render' && d.role === 'none').map(d => ({ id: d.id, name: d.friendlyName }))
+export const output = async () => (await call('/classicRedirections')).find(r => r.id === 'game')?.deviceId.toLowerCase() || null
+export async function setOutput(id) {
+  if (!DEVICE.test(id)) throw new Error('not a device to play on')
+  // All of them get their chance, even if one fails.
+  const said = []
+  for (const channel of OUT) said.push(await call(`/classicRedirections/${channel}/deviceId/${encodeURIComponent(id)}`, 'PUT').then(() => '', e => e.message))
+  if (said.some(Boolean)) throw new Error('could not change where the sound goes: ' + said.find(Boolean))
+}
 export const setMuted = (channel, muted) => call(`/volumeSettings/classic/${channel}/Mute/${muted}`, 'PUT')

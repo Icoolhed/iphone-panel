@@ -84,7 +84,7 @@ The Today page has the next event, things to do, what is up or down, and a Bambu
 
 The link and the code are kept in `private.json`, which is not in the repository.
 
-Mute silences every device that plays, since programs like SteelSeries Sonar give each kind of sound a device of its own. The mixer, ChatMix and the single channels need Sonar in its classic mode, not streamer mode. Pull a channel up or down, or tap it to mute. ChatMix is pulled by its knob, and a tap sets it back to the middle. Sonar's interface is not a public one, so an update can break this part.
+Mute silences every device that plays, since programs like SteelSeries Sonar give each kind of sound a device of its own. The mixer, ChatMix and the single channels need Sonar in its classic mode, not streamer mode. Pull a channel up or down, or tap it to mute. ChatMix is pulled by its knob, and a tap sets it back to the middle. Headphones goes between two devices of your choice for all of Sonar's channels at once, and shows which one is used. Sonar's interface is not a public one, so an update can break this part.
 
 ## Sparing the screen
 
