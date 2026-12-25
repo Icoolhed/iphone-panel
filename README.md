@@ -74,7 +74,7 @@ The moon's surface is NASA's map from the [CGI Moon Kit](https://svs.gsfc.nasa.g
 
 ## Sound
 
-The player shows and steers music programs only. Under Settings it can be the browser instead, or whatever played last. Play opens Spotify if no music program is open. The sound waves listen to the device Spotify plays on, and otherwise to the one that plays, or to a Sonar channel you choose.
+The player shows and steers music programs only. It can be the browser instead, or whatever played last: pick the song on a page in the builder, or look under Settings. Play opens Spotify if no music program is open. The sound waves listen to the device Spotify plays on, and otherwise to the one that plays, or to a Sonar channel you choose.
 
 The Today page has the next event, things to do, what is up or down, and a Bambu Lab printer (`life.mjs`):
 
