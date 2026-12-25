@@ -29,8 +29,11 @@ async function call(what, method) {
 }
 export async function levels() {
   const { masters, devices } = await call('/volumeSettings/classic')
-  return Object.fromEntries(CHANNELS.map(c => [c, c === 'master' ? masters.classic : devices[c]?.classic]).filter(([, v]) => v).map(([c, v]) => [c, { level: Math.round(v.volume * 100), muted: v.muted }]))
+  // The balance between game and chat, from -100 (only game) to 100 (only chat). Older versions of Sonar have it somewhere else, and then it is left out.
+  const mix = await call('/v1/chatMix').catch(() => null)
+  return { ...Object.fromEntries(CHANNELS.map(c => [c, c === 'master' ? masters.classic : devices[c]?.classic]).filter(([, v]) => v).map(([c, v]) => [c, { level: Math.round(v.volume * 100), muted: v.muted }])), ...mix?.state === 'enabled' && { chatMix: { level: Math.round(mix.balance * 100) } } }
 }
 // Sonar scales the other channels with the master, and at 0 it forgets how they differed. So the master stops at 1, and muting makes it silent.
 export const setLevel = (channel, level) => call(`/volumeSettings/classic/${channel}/Volume/${Math.max(channel === 'master' ? 1 : 0, level) / 100}`, 'PUT')
+export const setBalance = to => call(`/v1/chatMix?balance=${to / 100}`, 'PUT')
 export const setMuted = (channel, muted) => call(`/volumeSettings/classic/${channel}/Mute/${muted}`, 'PUT')

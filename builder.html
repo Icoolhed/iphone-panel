@@ -163,8 +163,8 @@
   }
   // A page has 12 columns and 6 rows. A widget is moved by pulling it and resized by its corner, right in the preview.
   const COLS = 12, ROWS = 6, hits = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
-  const sizes = { clock: [6, 2], date: [3, 2], cpu: [4, 3], gpu: [4, 3], ram: [4, 3], song: [7, 2], contributions: [12, 3], minute: [12, 1], volume: [6, 1], mixer: [6, 4], stopwatch: [4, 2], note: [6, 2], calendar: [4, 4], net: [4, 2], countdown: [4, 2], zone: [4, 2], uptime: [4, 2], forecast: [6, 3], days: [6, 3], sun: [4, 3], moon: [3, 3], progress: [6, 2], spectrum: [6, 2], picture: [4, 3] }
-  const small = { cpu: [2, 1], gpu: [2, 1], ram: [2, 1], clock: [2, 1], song: [3, 1], contributions: [6, 2], minute: [2, 1], volume: [2, 1], mixer: [4, 3], calendar: [3, 3], forecast: [4, 2], days: [3, 2], sun: [3, 2], moon: [2, 2], progress: [2, 1], spectrum: [2, 1], picture: [2, 2] }
+  const sizes = { clock: [6, 2], date: [3, 2], cpu: [4, 3], gpu: [4, 3], ram: [4, 3], song: [7, 2], contributions: [12, 3], minute: [12, 1], volume: [6, 1], mixer: [6, 4], chatmix: [6, 1], stopwatch: [4, 2], note: [6, 2], calendar: [4, 4], net: [4, 2], countdown: [4, 2], zone: [4, 2], uptime: [4, 2], forecast: [6, 3], days: [6, 3], sun: [4, 3], moon: [3, 3], progress: [6, 2], spectrum: [6, 2], picture: [4, 3] }
+  const small = { cpu: [2, 1], gpu: [2, 1], ram: [2, 1], clock: [2, 1], song: [3, 1], contributions: [6, 2], minute: [2, 1], volume: [2, 1], mixer: [4, 3], chatmix: [3, 1], calendar: [3, 3], forecast: [4, 2], days: [3, 2], sun: [3, 2], moon: [2, 2], progress: [2, 1], spectrum: [2, 1], picture: [2, 2] }
   const least = name => { const w = data.widgets.find(w => w.name === name); return small[w?.show] || (w?.show ? [2, 1] : [1, 1]) }
   // These have no place of their own on a page that arranges itself, so it gets a fixed layout.
   const BACKS = () => [['lines', 'Contour lines'], ['stars', 'Stars'], ['snow', 'Snow'], ['fire', 'Fire'], ['planet', 'Planet'], ['aurora', 'Northern lights'], ['smoke', 'Smoke'], ['silk', 'Silk'], ['drops', 'Melting drops'], ['rain', 'Rain on a window'], ['hole', 'Black hole'], ['sound', 'Sound'], ['cover', 'Cover of the song'], ['earth', 'The earth now'], ['sun', 'The sun now'], ...data.pictures.map(f => ['own:' + f, bareName(f)]), ['off', 'Off']]
@@ -186,7 +186,7 @@
     } })
     return el('div', { style: 'margin: -4px 0 12px' }, button('Add picture or film', () => file.click()), file)
   }
-  const PLACED = ['volume', 'mixer', 'stopwatch', 'note', 'calendar', 'minute', 'forecast', 'days', 'sun', 'moon', 'progress', 'spectrum', 'picture']
+  const PLACED = ['volume', 'mixer', 'chatmix', 'stopwatch', 'note', 'calendar', 'minute', 'forecast', 'days', 'sun', 'moon', 'progress', 'spectrum', 'picture']
   // The free place nearest to where it wants to be, smaller if it has to.
   function room(taken, [x, y, w, h], [minW, minH]) {
     for (let cut = 0; cut < 12; cut++) {
@@ -493,7 +493,7 @@
     const retype = t => { const { do: a, key, open, minutes, show, with: b, ...look } = clean(), was = before[name] ||= {}; was[kind] = { [kind]: w[kind], ...b !== undefined && { with: b } }; save('widget', name, { ...look, ...was[t] || { [t]: start[t] } }) }
     const value = kind === 'do' ? select(w.do, [['mute', 'Mute'], ['mic', 'Mute mic'], ['play', 'Play / pause'], ['next', 'Next'], ['prev', 'Previous'], ['volup', 'Volume up'], ['voldown', 'Volume down'], ['lock', 'Lock PC']], v => set({ do: v }))
       : kind === 'show' ? select(w.show, [['clock', 'Time'], ['date', 'Date'], ['cpu', 'Processor'], ['gpu', 'Graphics'], ['ram', 'Memory'], ['song', 'Now playing'], ['minute', 'Minute line'], ['contributions', 'GitHub days'], ['today', 'GitHub today'], ['streak', 'GitHub streak'], ['year', 'GitHub total'], ['prs', 'GitHub pull requests'],
-        ['weather', 'Weather'], ['calendar', 'Calendar'], ['countdown', 'Days until'], ['zone', 'Time elsewhere'], ['stopwatch', 'Stopwatch'], ['volume', 'Volume'], ['mixer', 'Sonar mixer'], ['note', 'Note'], ['net', 'Network speed'], ['disk', 'Disk space'], ['uptime', 'Time since start'],
+        ['weather', 'Weather'], ['calendar', 'Calendar'], ['countdown', 'Days until'], ['zone', 'Time elsewhere'], ['stopwatch', 'Stopwatch'], ['volume', 'Volume'], ['mixer', 'Sonar mixer'], ['chatmix', 'Sonar ChatMix'], ['note', 'Note'], ['net', 'Network speed'], ['disk', 'Disk space'], ['uptime', 'Time since start'],
         ['forecast', 'Next hours'], ['days', 'Next days'], ['sun', 'Sunrise and sunset'], ['moon', 'Moon'], ['feels', 'Feels like'], ['rain', 'Chance of rain'], ['wind', 'Wind'], ['air', 'Air quality'], ['progress', 'Time passed'], ['spectrum', 'Sound'], ['picture', 'Picture'], ['ping', 'Ping'], ['vram', 'Graphics memory'], ['watts', 'Graphics power']], v => set({ show: v, with: WITH[v] }))
       : kind === 'minutes' ? input(w.minutes, v => write({ minutes: Math.max(1, Number(v) || 1) }), { type: 'number', min: 1 })
       : kind === 'open' ? opens(w, name, write) : input(w[kind], v => write({ [kind]: v }))
@@ -517,7 +517,7 @@
       w.show && !['clock', 'zone', 'date', 'song', 'minute', 'contributions', ...PLACED].includes(w.show) && ['number', 'curve', 'range', 'outlook', 'sky'].includes(mine.look || looks?.[0][0] || 'number') && field('Animation', select(mine.move || 'none', MOVES, move => { dress({ move: move === 'none' ? undefined : move }); rehearse(name) })),
       w.show === 'song' && mine.look !== 'text' && field('Animation', select(mine.move || '', [['', 'None'], ['zoom', 'Slow zoom']], move => dress({ move: move || undefined }))),
       ['clock', 'zone'].includes(w.show) && ['plain', 'number', 'long', 'thousandths'].includes(mine.look || looks[0][0]) && field('Between the numbers', select(mine.sep || ':', [[':', '12:30'], ['.', '12.30'], [',', '12,30'], ['·', '12·30'], ['-', '12-30'], [' ', '12 30']], sep => dress({ sep }))),
-      !['contributions', 'minute', 'volume', 'mixer', 'calendar', 'forecast', 'days', 'sun', 'spectrum', 'picture'].includes(w.show) && field('Side', select(mine.align || '', [['', 'Left'], ['center', 'Middle'], ['right', 'Right']], align => dress({ align: align || undefined }))),
+      !['contributions', 'minute', 'volume', 'mixer', 'chatmix', 'calendar', 'forecast', 'days', 'sun', 'spectrum', 'picture'].includes(w.show) && field('Side', select(mine.align || '', [['', 'Left'], ['center', 'Middle'], ['right', 'Right']], align => dress({ align: align || undefined }))),
       !['sun', 'spectrum', 'picture'].includes(w.show) && field('Font', select(mine.font || '', [['', 'Same as the page'], ...data.fonts.map(f => [f.id, `${f.group}: ${f.name}`])], font => dress({ font: font || undefined }))),
       (['clock', 'zone', 'cpu', 'gpu', 'ram', 'disk', 'net', 'uptime', 'countdown', 'weather', 'date', 'today', 'streak', 'year', 'prs', 'feels', 'rain', 'wind', 'air', 'ping', 'vram', 'watts', 'progress'].includes(w.show) && !['dots', 'analog', 'words', 'text', 'bar', 'ring'].includes(mine.look)) && field('Numbers', select(mine.digits || '', [['', '0 1 2 3'], ['han', '〇 一 二 三'], ['formal', '零 壹 贰 叁'], ['arabic', '٠ ١ ٢ ٣'], ['hindi', '० १ २ ३'], ['thai', '๐ ๑ ๒ ๓']], digits => dress({ digits: digits || undefined }))),
       field('Color', color), mine.color && el('div', { style: 'margin: -4px 0 12px' }, button('Color from the skin', () => dress({ color: undefined }))),

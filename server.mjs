@@ -152,14 +152,26 @@ setInterval(async () => {
   }
 }, 3000)
 
-// The mixer in Sonar is only asked while a page shows it. What the phone asks for is done in turn, and the last wish is what stays.
+// The mixer in Sonar is only asked while a page shows it. Sonar needs up to 70 ms for a change of the master,
+// which is longer than between two steps of a pull. So only the last wish for each channel is kept, and nothing piles up.
 let mixing = Promise.resolve(), mixNext = 0
+const wishes = new Map()
 const mix = async () => { try { state.sonar = await sonar.levels() } catch { state.sonar = null; mixNext = Date.now() + 5000 } }
 setInterval(() => {
-  if (Date.now() - lastSeen < 10000 && Date.now() > mixNext && shown().some(w => w.show === 'mixer' || (w.show === 'volume' && w.with))) mixing = mixing.then(mix)
+  if (Date.now() - lastSeen < 10000 && Date.now() > mixNext && shown().some(w => /^(mixer|chatmix)$/.test(w.show) || (w.show === 'volume' && w.with))) mixing = mixing.then(mix)
 }, 1000)
 function mixTo(channel, to) {
-  mixing = mixing.then(() => /^o/.test(to) ? sonar.setMuted(channel, to === 'off') : sonar.setLevel(channel, Number(to))).then(mix, e => console.error('sonar:', e.message))
+  const key = channel + (/^o/.test(to) ? ' mute' : ''), waiting = wishes.size > 0
+  wishes.set(key, to)
+  if (!waiting) mixing = mixing.then(async () => {
+    while (wishes.size) {
+      const [key, to] = wishes.entries().next().value, channel = key.split(' ')[0]
+      try { await (channel === 'chatMix' ? sonar.setBalance(Number(to)) : /^o/.test(to) ? sonar.setMuted(channel, to === 'off') : sonar.setLevel(channel, Number(to))) } catch (e) { console.error('sonar:', e.message) }
+      // A newer wish that came meanwhile stays, and waits behind the other channels.
+      const newer = wishes.get(key); wishes.delete(key); if (newer !== to) wishes.set(key, newer)
+    }
+    await mix()
+  })
 }
 
 const builder = makeBuilder(dir, projects, () => {
@@ -275,7 +287,7 @@ function panel(req, res, preview, what, arg, to) {
   if (req.method === 'POST' && preview) return send(res, 204, 'text/plain')
   if (req.method === 'POST' && what === 'do' && commands.has(arg)) { act(arg); return send(res, 204, 'text/plain') }
   if (req.method === 'POST' && what === 'level' && /^(100|\d{1,2})$/.test(arg)) { act('level ' + arg); return send(res, 204, 'text/plain') }
-  if (req.method === 'POST' && what === 'mix' && sonar.CHANNELS.includes(arg) && /^(100|\d{1,2}|on|off)$/.test(to)) { mixTo(arg, to); return send(res, 204, 'text/plain') }
+  if (req.method === 'POST' && what === 'mix' && sonar.CHANNELS.includes(arg) && /^(100|\d{1,2}|on|off)$/.test(to) || (what === 'mix' && req.method === 'POST' && arg === 'chatMix' && /^-?(100|\d{1,2})$/.test(to))) { mixTo(arg, to); return send(res, 204, 'text/plain') }
   if (req.method === 'POST' && what === 'widget' && press(arg)) return send(res, 204, 'text/plain')
   send(res, 404, 'text/plain', 'Not found')
 }
