@@ -8,6 +8,7 @@ import { local, fonts, builder as makeBuilder, arranged, pictures } from './buil
 import { projects as makeProjects } from './projects.mjs'
 import github from './github.mjs'
 import weather from './weather.mjs'
+import * as sonar from './sonar.mjs'
 import { execFile, spawn, spawnSync } from 'node:child_process'
 import net from 'node:net'
 import readline from 'node:readline'
@@ -151,6 +152,16 @@ setInterval(async () => {
   }
 }, 3000)
 
+// The mixer in Sonar is only asked while a page shows it. What the phone asks for is done in turn, and the last wish is what stays.
+let mixing = Promise.resolve(), mixNext = 0
+const mix = async () => { try { state.sonar = await sonar.levels() } catch { state.sonar = null; mixNext = Date.now() + 5000 } }
+setInterval(() => {
+  if (Date.now() - lastSeen < 10000 && Date.now() > mixNext && shown().some(w => w.show === 'mixer' || (w.show === 'volume' && w.with))) mixing = mixing.then(mix)
+}, 1000)
+function mixTo(channel, to) {
+  mixing = mixing.then(() => /^o/.test(to) ? sonar.setMuted(channel, to === 'off') : sonar.setLevel(channel, Number(to))).then(mix, e => console.error('sonar:', e.message))
+}
+
 const builder = makeBuilder(dir, projects, () => {
   if (fs.readdirSync(dir).some(f => f.endsWith('.mjs') && spawnSync(process.execPath, ['--check', path.join(dir, f)], { windowsHide: true }).status)) return console.error('restart: the new code has an error')
   ear?.kill()
@@ -240,7 +251,7 @@ function media(req, res, file) {
 }
 
 // The panel itself, for the phone and for the builder's preview. A preview presses nothing.
-function panel(req, res, preview, what, arg) {
+function panel(req, res, preview, what, arg, to) {
   if (req.method === 'GET') {
     if (!what) return send(res, 200, 'text/html', read('index.html'))
     if (what === 'stats') { lastSeen = Date.now(); return send(res, 200, 'application/json', JSON.stringify({ ...state, version: version(preview) })) }
@@ -264,6 +275,7 @@ function panel(req, res, preview, what, arg) {
   if (req.method === 'POST' && preview) return send(res, 204, 'text/plain')
   if (req.method === 'POST' && what === 'do' && commands.has(arg)) { act(arg); return send(res, 204, 'text/plain') }
   if (req.method === 'POST' && what === 'level' && /^(100|\d{1,2})$/.test(arg)) { act('level ' + arg); return send(res, 204, 'text/plain') }
+  if (req.method === 'POST' && what === 'mix' && sonar.CHANNELS.includes(arg) && /^(100|\d{1,2}|on|off)$/.test(to)) { mixTo(arg, to); return send(res, 204, 'text/plain') }
   if (req.method === 'POST' && what === 'widget' && press(arg)) return send(res, 204, 'text/plain')
   send(res, 404, 'text/plain', 'Not found')
 }

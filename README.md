@@ -33,6 +33,7 @@ Swipe sideways to change page, and up or down in the middle of the screen to cha
 - `skins/`: CSS with the colors.
 - `languages/`: the words and the date format, one file per language. The builder can edit, copy and delete them.
 - `fonts/`: put `.ttf`, `.otf` or `.woff2` files here, or add them in the builder. `library/` holds 128 free fonts with their licences, and `built-in.json` lists the ones the iPhone already has.
+- `sonar.mjs`: reads and changes the channels in SteelSeries Sonar, for the mixer and the volume widgets that follow a channel.
 - `saved.json`: the widgets you saved for later in the builder, with their looks.
 - `icon-library.json`: every icon the builder's search finds, from the same two places.
 - `icons.json`: the icons the builder offers first, from [Phosphor](https://phosphoricons.com) (MIT) and [Simple Icons](https://simpleicons.org) (CC0; the logos belong to their owners).

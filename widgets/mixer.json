@@ -1,0 +1,5 @@
+{
+  "label": "Mixer",
+  "show": "mixer",
+  "with": "master,game,chatRender,media,aux,chatCapture"
+}
