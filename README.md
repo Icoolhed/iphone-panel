@@ -60,7 +60,7 @@ Under Shuffle in the builder, skins and backgrounds can change by themselves, ea
 
 When the computer or the panel starts, thousands of grains move through a small world, become the time and leave again, and settle as the page and skin you had last: its picture and its clock, dot by dot (`lib/start.js`, drawn with WebGL). There are fifteen ways for them to come and go: a new one each time, one that suits the page's background, or always the same. A tap skips it, and it can be turned off in Settings, where one button also shows them all in a row.
 
-Your own films can be start animations too: drop one in `starts/`, and a few seconds later it is cut to the phone's screen, without sound and black edges, and in the list in Settings. It ends by falling apart into the page. A film in `rests/` plays when the screen goes black because you are away. The finished ones are in `ready/`, where you delete or rename them, and the originals are moved to `done/` (`reels.mjs`, needs [ffmpeg](https://ffmpeg.org)). None of them follow with git.
+Your own films can be start animations too: drop one in `starts/`, and a few seconds later it is cut to the phone's screen, without sound and black edges, and in the list in Settings. It ends by falling apart into the page. A film in `rests/` plays when the screen goes black, because you are away or because the computer went to sleep or was turned off. The finished ones are in `ready/`, where you delete or rename them, and the originals are moved to `done/` (`reels.mjs`, needs [ffmpeg](https://ffmpeg.org)). None of them follow with git.
 
 A new, empty page can start from a ready-made one (`presets.json`).
 
@@ -85,7 +85,7 @@ The Today page has the next event, things to do, what is up or down, and a Bambu
 
 The link and the code are kept in `private.json`, which is not in the repository.
 
-Mute silences every device that plays, since programs like SteelSeries Sonar give each kind of sound a device of its own. The mixer, ChatMix and the single channels need Sonar in its classic mode, not streamer mode. Pull a channel up or down, or tap it to mute. ChatMix is pulled by its knob, and a tap sets it back to the middle. The Headphones button moves all of Sonar's channels between two devices with one tap, and shows which one is used. Choose the two and name them in the builder. Sonar's interface is not a public one, so an update can break this part.
+Mute silences every device that plays, since programs like SteelSeries Sonar give each kind of sound a device of its own. The mixer, ChatMix and the single channels need Sonar in its classic mode, not streamer mode. Pull a channel up or down, or tap it to mute. Pull a channel up by its name to open its sound. One button goes between bass, voice, treble and boost and the bands of the equalizer (chat and mic have no boost in Sonar), and the star shows Sonar's presets with your favourites first. A page with the mixer does not change skin when you swipe up or down, and its text is always in the phone's own font. Pull it down by the name, or tap the arrow, to go back. A high boost can make loud parts of the music duck. ChatMix is pulled by its knob, and a tap sets it back to the middle. The Headphones button moves all of Sonar's channels between two devices with one tap, and shows which one is used. Choose the two and name them in the builder. Sonar's interface is not a public one, so an update can break this part.
 
 ## Sparing the screen
 

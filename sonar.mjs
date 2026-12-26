@@ -7,25 +7,25 @@ export const CHANNELS = ['master', 'game', 'chatRender', 'media', 'aux', 'chatCa
 const PROPS = 'C:/ProgramData/SteelSeries/SteelSeries Engine 3/coreProps.json'
 let where = ''
 
-function ask(url, method = 'GET') {
+function ask(url, method = 'GET', body = '') {
   const { protocol, hostname } = new URL(url)
   if (hostname !== '127.0.0.1') return Promise.reject(new Error('Sonar is not on this computer'))
   // GG signs its own certificate, which is fine since nothing leaves the computer.
   return new Promise((done, fail) => {
-    const r = (protocol === 'https:' ? https : http).request(url, { method, timeout: 1500, rejectUnauthorized: false, headers: { 'Content-Length': 0 } }, res => {
+    const r = (protocol === 'https:' ? https : http).request(url, { method, timeout: 1500, rejectUnauthorized: false, headers: { 'Content-Length': Buffer.byteLength(body), ...body && { 'Content-Type': 'application/json' } } }, res => {
       let text = ''; res.setEncoding('utf8'); res.on('data', d => { text += d }); res.on('error', fail)
       res.on('end', () => { if (res.statusCode !== 200) return fail(new Error('Sonar answered ' + res.statusCode)); try { done(JSON.parse(text)) } catch (e) { fail(e) } })
     })
-    r.on('timeout', () => r.destroy(new Error('Sonar did not answer'))); r.on('error', fail); r.end()
+    r.on('timeout', () => r.destroy(new Error('Sonar did not answer'))); r.on('error', fail); r.end(body)
   })
 }
-async function call(what, method) {
+async function call(what, method, body) {
   if (!where) {
     const { ggEncryptedAddress } = JSON.parse(fs.readFileSync(PROPS, 'utf8')), sonar = (await ask(`https://${ggEncryptedAddress}/subApps`)).subApps?.sonar
     if (!sonar?.isRunning || !sonar.metadata?.webServerAddress) throw new Error('Sonar is not running')
     where = sonar.metadata.webServerAddress
   }
-  try { return await ask(where + what, method) } catch (e) { where = ''; throw e }
+  try { return await ask(where + what, method, body) } catch (e) { where = ''; throw e }
 }
 export async function levels() {
   const { masters, devices } = await call('/volumeSettings/classic')
@@ -46,5 +46,49 @@ export async function setOutput(id) {
   const said = []
   for (const channel of OUT) said.push(await call(`/classicRedirections/${channel}/deviceId/${encodeURIComponent(id)}`, 'PUT').then(() => '', e => e.message))
   if (said.some(Boolean)) throw new Error('could not change where the sound goes: ' + said.find(Boolean))
+}
+// The sound of a channel. All have the bands of an equalizer. Game, media and aux have Sonar's own simple controls too.
+// The master has none. Sonar keeps the original of a preset that comes with it, so its own window can always set one back.
+const TONES = [['bass', 'Bass', 'bassBoostState'], ['voice', 'Voice', 'voiceClarityState'], ['treble', 'Treble', 'trebleBoostState']]
+const chosen = async channel => { const c = (await call('/configs/selected')).find(c => c.virtualAudioDevice === channel); if (!c) throw new Error('no preset for ' + channel); return c }
+const hertz = f => f < 1000 ? String(Math.round(f)) : String(Math.round(f / 100) / 10) + 'k'
+// Chat and mic have no such controls in Sonar, only bands. There bass, voice and treble move the bands that carry them, all by as much, on top of
+// the curve of the preset. That curve is remembered, so 0 always gives it back. Changed somewhere else, the new curve is the one to start from.
+const CURVES = new URL('./curves.json', import.meta.url), PARTS = [['bass', 'Bass', 0, 300], ['voice', 'Voice', 300, 4500], ['treble', 'Treble', 4500, 1e6]]
+let curves = {}; try { curves = JSON.parse(fs.readFileSync(CURVES, 'utf8')) } catch {}
+const within = v => Math.max(-12, Math.min(12, v)), same = (a, b) => Math.abs(a - b) < .011
+function parts(id, bands) {
+  return PARTS.flatMap(([key, name, from, to]) => {
+    const mine = bands.filter(b => b.hz >= from && b.hz < to); if (!mine.length) return []
+    const kept = curves[id]?.[key], fits = kept && mine.length === Object.keys(kept.base).length && mine.every(b => b.key in kept.base && same(within(kept.base[b.key] + kept.value), b.value))
+    const base = fits ? kept.base : Object.fromEntries(mine.map(b => [b.key, b.value])), now = fits ? kept.value : 0
+    const keep = (base, value) => { curves[id] = { ...curves[id], [key]: { base, value } } }
+    for (const b of mine) { const set = b.set; b.set = v => { set(v); if (now) keep({ ...curves[id][key].base, [b.key]: v - now }, now) } }
+    return [{ key, name, min: -12, max: 12, value: now, set: v => { for (const b of mine) b.put(within(base[b.key] + v)); keep(base, v) } }]
+  })
+}
+function controls({ id, data }) {
+  const simple = TONES.filter(([, , at]) => data[at]).map(([key, name, at]) => ({ key, name, min: -12, max: 12, value: data[at].value, set: v => { data[at].value = v } }))
+  const bands = []; for (const [key, f] of Object.entries(data.parametricEQ || {}).filter(([k, f]) => /^filter\d+$/.test(k) && f.enabled).sort(([, a], [, b]) => a.frequency - b.frequency)) bands.push({ key, hz: f.frequency, put: v => { f.gain = v }, band: true, name: hertz(f.frequency), min: -12, max: 12, value: f.gain, set: v => { f.gain = v } })
+  if (typeof data.generalGain === 'number') simple.push({ key: 'boost', name: 'Boost', min: 0, max: 12, value: data.generalGain, set: v => { data.generalGain = v } })
+  if (!simple.length) simple.push(...parts(id, bands))
+  return { simple, bands }
+}
+export async function eq(channel) {
+  const c = await chosen(channel), { simple, bands } = controls(c), plain = all => all.map(({ set, put, hz, ...one }) => ({ ...one, value: Math.round(one.value * 10) / 10 }))
+  return { id: c.id, simple: plain(simple), bands: plain(bands) }
+}
+// The presets of a channel: the favourites as they stand in Sonar, then your own, then the ones that come with it.
+export const presets = async channel => (await call('/configs')).filter(c => c.virtualAudioDevice === channel)
+  .sort((a, b) => b.isFavorite - a.isFavorite || (a.isFavorite ? a.favoritePosition - b.favoritePosition : a.isPreset - b.isPreset || a.name.localeCompare(b.name)))
+  .map(c => ({ id: c.id, name: c.name, star: !!c.isFavorite }))
+export const choose = id => call(`/configs/${id}/select`, 'PUT')
+// Several at once, so a pull never has to wait for one call for each step. The rest of the preset goes back as it was.
+export async function setEq(channel, wanted) {
+  const c = await chosen(channel); let any = false
+  for (const one of Object.values(controls(c)).flat()) if (one.key in wanted) { one.set(Math.max(one.min, Math.min(one.max, wanted[one.key]))); any = true }
+  if (!any) return
+  await call('/configs', 'PUT', JSON.stringify(c))
+  if (curves[c.id]) fs.writeFile(CURVES, JSON.stringify(curves), () => {})
 }
 export const setMuted = (channel, muted) => call(`/volumeSettings/classic/${channel}/Mute/${muted}`, 'PUT')

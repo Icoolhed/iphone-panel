@@ -197,11 +197,31 @@
     const css = i => trial ? sheets[i].replaceAll('-apple-system', '"inter"') : sheets[i], all = [...new Set(sheets.join().match(/--[\w-]+(?=\s*:)/g)), '--numbers']
     put($('skin'), only(css(wears()), '.page:not([data-skin])'))
     put($('skins'), [...new Set(built.filter(alone).map(wears))].map(i => only(css(i), `[data-skin=${CSS.escape(skins[i]) && JSON.stringify(skins[i])}]`, all)).join('\n'))
+    // The pages out of view are left out of it and take the new skin one by one afterwards.
+    for (const b of built) if (b.on === false) { b.stale = true; b.root.style.contentVisibility = 'hidden' }
     dress(null); for (const b of built) dress(b, glide)
     stand(); warm()
     // What is drawn by hand reads the colors when they have arrived.
     clearTimeout(settled)
-    if (glide) { lively = performance.now(); settled = setTimeout(() => dispatchEvent(new Event('refit')), 380) } else dispatchEvent(new Event('refit'))
+    if (glide) { lively = performance.now(); settled = setTimeout(refit, 380) } else refit()
+  }
+  // Fits the texts again. The pages in view at once, the others one by one when nothing moves, so a swipe between skins never waits for them.
+  let later
+  function measure(b) {
+    b.stale = false; b.root.style.contentVisibility = ''
+    // Sizes only depend on the fonts and the room, and most changes of skin leave both alone.
+    const css = getComputedStyle(b.root), shape = [css.fontFamily, css.getPropertyValue('--numbers'), css.getPropertyValue('--big'), innerWidth, innerHeight].join(), sized = b.shape !== shape; b.shape = shape
+    fits = new Set(); for (const [f, size] of b.refits) if (sized || !size) f()
+    const all = sized ? [...fits] : []; fits = null
+    // All are cleared, then all are measured, then all are set. In turns the page would be laid out once for each text.
+    for (const e of all) e.style.fontSize = ''
+    const sizes = all.map(fitted); all.forEach((e, i) => { if (sizes[i]) e.style.fontSize = sizes[i] })
+  }
+  function refit() {
+    colored = performance.now(); clearTimeout(later)
+    for (const b of built) if (b.on === false) b.stale = true; else measure(b)
+    const next = () => { if (drag || awake) return later = setTimeout(next, 300); const b = built.find(b => b.stale); if (b) { measure(b); later = setTimeout(next, 120) } }
+    later = setTimeout(next, 1500)
   }
   // The builder shows a color while it is being pulled.
   function tryOn(file, css) { const i = skins.indexOf(file); if (i >= 0) { sheets[i] = css; wear() } }
@@ -220,6 +240,7 @@
       const far = Math.abs(i - page), on = !resting && Math.min(far, built.length - far) <= awake
       if (on === b.on) return
       b.on = on; b.root.style.visibility = on ? '' : 'hidden'
+      if (on && b.stale) measure(b)
       for (const f of b.seen) f(on)
     })
   }
@@ -227,9 +248,32 @@
   let resting = false, restAfter = 10, restMinute = -1, sleeping
   // A film of your own on the way to rest. A touch stops it.
   async function goodnight(name) {
-    const v = await reel('rests', name, { on: v => sleeping = v }); sleeping = null
+    const kept = packed && (packed.name === name || !restFilm) && packed; if (kept) packed = null
+    // Touched before it had begun: then it is not wanted any more.
+    const on = v => { sleeping = v; if (!resting && !deserted) setTimeout(() => v.dispatchEvent(new Event('stop'))) }
+    let v = kept && await reel('rests', kept.name, { src: kept.src, on })
+    if (!v && !deserted && (resting || !kept)) v = await reel('rests', name, { on })
+    sleeping = null
+    if (kept) setTimeout(() => URL.revokeObjectURL(kept.src), 1000)
     if (v) { v.classList.add('gone'); setTimeout(() => v.remove(), 700) }
   }
+  // When the computer goes to sleep or is turned off there is nobody left to ask for a film, so one is always kept here.
+  let packed, packing, deserted = false
+  async function pack() {
+    if (trial || packing || resting) return
+    const name = lullaby()
+    if (!name || packed && (packed.name === name || !restFilm)) return
+    packing = true
+    try { const r = await fetch(`${base}/rests/${encodeURIComponent(name)}`); if (r.ok) { const src = URL.createObjectURL(await r.blob()); if (packed) URL.revokeObjectURL(packed.src); packed = { name, src }; packing = false } } catch {}
+    if (packing) setTimeout(() => { packing = false }, 30000)
+  }
+  // The computer has not answered for a while. The film plays once, and after it the screen is black.
+  function asleep() {
+    if (deserted) return
+    deserted = true; const film = !resting && lullaby(); document.body.classList.add('off')
+    if (film && packed) goodnight(film)
+  }
+  function awoken() { if (!deserted) return; deserted = false; sleeping?.dispatchEvent(new Event('stop')); document.body.classList.remove('off') }
   const lullaby = () => restFilm === 'off' || document.hidden || beginning || /\b(off|night)\b/.test(document.body.className) ? '' : restFilms.includes(restFilm) ? restFilm : restFilms[Math.floor(Math.random() * restFilms.length)]
   function rest() {
     const quiet = Math.min(stats?.media?.idle ?? 0, (performance.now() - Math.max(0, touched)) / 1000), now = !trial && restAfter > 0 && quiet > restAfter * 60
@@ -281,7 +325,7 @@
   let allWidgets = []
   async function build(p, widgets, key, ctx) {
     const root = document.createElement('div'), end = new AbortController()
-    const b = { file: p.file, field: p.field, keep: p.keep, project: p.project, key, root, end, seen: [], loops: [], update() {} }
+    const b = { file: p.file, field: p.field, keep: p.keep, project: p.project, key, root, end, seen: [], loops: [], refits: [], update() {} }
     root.className = 'page'; if (p.project) root.dataset.project = p.project
     // What pages and widgets get to work with.
     const tools = { ...ctx, signal: end.signal,
@@ -289,7 +333,7 @@
       seen: f => b.seen.push(f), // Told when the page comes into view and leaves it.
       loop: (draw, fps = 30) => b.loops.push({ draw, gap: 1000 / fps, last: 0 }), // Runs only while the page is in view.
       every: (f, ms) => { const id = setInterval(f, ms); end.signal.addEventListener('abort', () => clearInterval(id)) },
-      refit: f => addEventListener('refit', f, { signal: end.signal }),
+      refit: (f, size) => b.refits.push([f, size]), // size: it only makes something fit.
       sound: () => { b.hears = true; return bands }, base,
       tint: color => { b.tint = color }, light: level => { b.level = level },
       // The same, with a project's own files and buttons.
@@ -303,10 +347,11 @@
     return b
   }
   // Makes text smaller until it fits, because fonts differ a lot in width.
+  let fits = null
+  const fitted = e => { const room = e.clientWidth, wide = e.scrollWidth; return room && wide > room ? parseFloat(getComputedStyle(e).fontSize) * room / wide * .98 + 'px' : '' }
   function fit(e) {
-    e.style.fontSize = ''
-    const room = e.clientWidth, wide = e.scrollWidth
-    if (room && wide > room) e.style.fontSize = parseFloat(getComputedStyle(e).fontSize) * room / wide * .98 + 'px'
+    if (fits) return fits.add(e)
+    e.style.fontSize = ''; const size = fitted(e); if (size) e.style.fontSize = size
   }
   async function apply(config) {
     if (app && app !== config.app) return location.reload()
@@ -371,14 +416,14 @@
       news(stats.event).catch(() => {})
     } catch (e) { if (e) console.warn(String(e)) }
     // The screen goes black when the computer is off, which spares the OLED.
-    document.body.classList.toggle('off', Date.now() - lastOk > 15000)
+    if (Date.now() - lastOk > 10000) asleep(); else { awoken(); pack() }
     asking = false; next = setTimeout(load, again ? 0 : 500); again = false
   }
   // The computer or the panel has started: the page comes out of the start animation, the same page and skin as last time.
   let starts = '', beginning, catchField, startFilms = [], restFilms = [], restFilm = ''
   // Plays a film of your own over everything. Gives it back when it has ended or was tapped, or nothing if the phone will not play it.
-  async function reel(kind, name, { speed = 1, soon, on, early = 0 } = {}) {
-    const v = document.createElement('video'); v.className = 'reel'; v.muted = v.playsInline = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.preload = 'auto'; v.src = `${base}/${kind}/${encodeURIComponent(name)}`; document.body.append(v)
+  async function reel(kind, name, { speed = 1, soon, on, early = 0, src } = {}) {
+    const v = document.createElement('video'); v.className = 'reel'; v.muted = v.playsInline = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.preload = 'auto'; v.src = src || `${base}/${kind}/${encodeURIComponent(name)}`; document.body.append(v)
     const wait = (ms, ...events) => new Promise(r => { for (const e of events) v.addEventListener(e, () => r(e), { once: true }); setTimeout(r, ms, 'late') })
     v.playbackRate = v.defaultPlaybackRate = speed
     const begun = wait(5000, 'playing', 'error'); v.play().catch(() => v.dispatchEvent(new Event('error')))
@@ -467,7 +512,7 @@
   })
 
   // Everything that moves is drawn from here, so nothing runs for a page out of view.
-  let lively = -9999, at = 0, energy = 0, level = 1, pull = 0, color, back, drawn = 0
+  let lively = -9999, colored = -9999, at = 0, energy = 0, level = 1, pull = 0, color, back, drawn = 0
   const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
   const rgb = c => { pen.fillStyle = '#000'; pen.fillStyle = c.trim(); pen.fillRect(0, 0, 1, 1); return [...pen.getImageData(0, 0, 1, 1).data.slice(0, 3)].map(x => x / 255) }
   const still = matchMedia('(prefers-reduced-motion: reduce)')
@@ -505,8 +550,13 @@
   }
   // The colors behind a page. Between two pages they are mixed by how far the finger has pulled.
   function tones(b) {
-    const night = document.body.classList.contains('night'), style = getComputedStyle(alone(b) ? b.root : $('view')), mine = !night && b?.colors || {}, from = b || tones
-    const now = [mine.bg || (alone(b) && night ? said(wears(b), 'bg') : style.getPropertyValue('--bg')) || '#000', !night && b?.tint || mine.field || mine.line || style.getPropertyValue('--field') || style.getPropertyValue('--line')], key = now.join()
+    const night = document.body.classList.contains('night'), mine = !night && b?.colors || {}, from = b || tones, clock = performance.now()
+    // Asking for a color makes the browser work out the whole page, so it is asked for a few times a second and not for each picture.
+    if (!from.read || from.read.night !== night || from.read.at < colored || clock - from.read.at > (!document.startViewTransition && clock - lively < 600 ? 0 : 250)) {
+      const css = getComputedStyle(alone(b) ? b.root : $('view')); from.read = { at: clock, night, bg: css.getPropertyValue('--bg'), field: css.getPropertyValue('--field') || css.getPropertyValue('--line') }
+    }
+    const style = from.read
+    const now = [mine.bg || (alone(b) && night ? said(wears(b), 'bg') : style.bg) || '#000', !night && b?.tint || mine.field || mine.line || style.field], key = now.join()
     if (from.toned !== key) { from.toned = key; from.tones = now.map(rgb) }
     return from.tones
   }
@@ -611,7 +661,7 @@
       // A quick tap often slides a little, so a button holds on longer.
       if (Math.hypot(dx, dy) < (held ? 18 : 10)) return
       letGo()
-      drag.axis = drag.side || Math.abs(dx) > Math.abs(dy) ? 'x' : !built[page]?.project && e.clientX > innerWidth * .2 && e.clientX < innerWidth * .8 ? 'y' : 'no'
+      drag.axis = drag.side || Math.abs(dx) > Math.abs(dy) ? 'x' : !built[page]?.project && !built[page]?.root.querySelector('.mixer') && e.clientX > innerWidth * .2 && e.clientX < innerWidth * .8 ? 'y' : 'no'
       if (drag.axis === 'x') near()
       if (drag.axis !== 'no') { swiped = true; $('track').classList.add('drag') }
       drag.x = e.clientX; drag.y = e.clientY; dx = dy = 0

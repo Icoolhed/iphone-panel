@@ -217,6 +217,14 @@ function mixTo(channel, to) {
   })
 }
 
+// The sound of a channel. Only the last wish for each control is kept here too.
+const tones = new Map()
+function toneTo(channel, key, value) {
+  const waiting = tones.has(channel)
+  tones.set(channel, { ...tones.get(channel), [key]: value })
+  if (!waiting) mixing = mixing.then(async () => { const wanted = tones.get(channel); tones.delete(channel); try { await sonar.setEq(channel, wanted) } catch (e) { console.error('sonar:', e.message) } })
+}
+
 const builder = makeBuilder(dir, projects, () => {
   if (fs.readdirSync(dir).some(f => f.endsWith('.mjs') && spawnSync(process.execPath, ['--check', path.join(dir, f)], { windowsHide: true }).status)) return console.error('restart: the new code has an error')
   ear?.kill()
@@ -418,6 +426,10 @@ function panel(req, res, preview, what, arg, to, ...more) {
   if (req.method === 'POST' && what === 'do' && commands.has(arg)) { act(arg); return send(res, 204, 'text/plain') }
   if (req.method === 'POST' && what === 'level' && /^(100|\d{1,2})$/.test(arg)) { act('level ' + arg); return send(res, 204, 'text/plain') }
   if (req.method === 'POST' && what === 'mix' && sonar.CHANNELS.includes(arg) && /^(100|\d{1,2}|on|off)$/.test(to) || (what === 'mix' && req.method === 'POST' && arg === 'chatMix' && /^-?(100|\d{1,2})$/.test(to))) { mixTo(arg, to); return send(res, 204, 'text/plain') }
+  // The sound of a channel is read after the wishes that wait, so the answer is never older than the last pull.
+  if (req.method === 'GET' && what === 'eq' && sonar.CHANNELS.includes(arg)) { mixing = mixing.then(() => to === 'presets' ? sonar.presets(arg) : sonar.eq(arg)).then(all => send(res, 200, 'application/json', JSON.stringify(all)), () => send(res, 200, 'application/json', 'null')); return }
+  if (req.method === 'POST' && what === 'eq' && to === 'preset' && /^[0-9a-f-]{36}$/.test(more[0])) { mixing = mixing.then(() => sonar.choose(more[0])).catch(e => console.error('sonar:', e.message)); return send(res, 204, 'text/plain') }
+  if (req.method === 'POST' && what === 'eq' && sonar.CHANNELS.includes(arg) && /^[a-z]{1,10}\d{0,2}$/.test(to) && /^-?\d{1,2}(\.\d)?$/.test(more[0])) { toneTo(arg, to, Number(more[0])); return send(res, 204, 'text/plain') }
   if (req.method === 'POST' && what === 'todo' && day.turn(arg)) return send(res, 200, 'application/json', JSON.stringify(state.todo))
   if (req.method === 'POST' && what === 'widget' && press(arg)) return send(res, 204, 'text/plain')
   send(res, 404, 'text/plain', 'Not found')

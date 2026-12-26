@@ -38,3 +38,6 @@ todo.json.new
 # Your own films for the start and the rest
 starts/
 rests/
+
+# The curves of your own Sonar presets for chat and mic
+curves.json
