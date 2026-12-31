@@ -99,7 +99,7 @@ The headphones button goes between two outputs in Sonar. Each remembers its own 
 
 ## Discord
 
-The Discord page shows your voice channels and who is in them, and has buttons to mute, deafen, turn on the camera, share the screen and leave. It talks to the Discord program on the PC and needs an application ID of your own: make an application in the [developer portal](https://discord.com/developers/applications) with the redirect `http://127.0.0.1`, write its ID in the builder, and say yes in Discord. The panel can go to the page by itself when you join a call.
+The Discord page shows your voice channels and who is in them, and has buttons to mute, deafen, turn on the camera, share the screen and leave. It talks to the Discord program on the PC and needs an application ID of your own: make an application in the [developer portal](https://discord.com/developers/applications) with the redirect `http://localhost`, write its ID in the builder, and say yes in Discord. The panel can go to the page by itself when you join a call.
 
 ## Vibration
 
