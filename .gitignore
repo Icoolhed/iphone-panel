@@ -41,3 +41,12 @@ rests/
 
 # The curves of your own Sonar presets for chat and mic
 curves.json
+ears.json
+
+# When clips were saved
+clips.txt
+
+# What Discord gave the panel leave to do
+discord.json
+discord.json.new
+share.txt

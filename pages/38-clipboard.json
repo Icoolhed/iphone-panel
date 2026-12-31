@@ -1,0 +1,72 @@
+{
+  "title": "Clipboard",
+  "widgets": [
+    "compare",
+    "clean-text",
+    "copy-screenshot",
+    "copy-screen",
+    "pick-color",
+    "review-prompt",
+    "qr-code"
+  ],
+  "field": "off",
+  "layout": {
+    "compare": {
+      "at": [
+        0,
+        0,
+        7,
+        4
+      ]
+    },
+    "qr-code": {
+      "at": [
+        8,
+        0,
+        4,
+        4
+      ]
+    },
+    "clean-text": {
+      "at": [
+        0,
+        4,
+        3,
+        1
+      ]
+    },
+    "review-prompt": {
+      "at": [
+        0,
+        5,
+        3,
+        1
+      ]
+    },
+    "copy-screenshot": {
+      "at": [
+        4,
+        4,
+        4,
+        1
+      ]
+    },
+    "copy-screen": {
+      "at": [
+        4,
+        5,
+        4,
+        1
+      ]
+    },
+    "pick-color": {
+      "at": [
+        8,
+        4,
+        4,
+        2
+      ],
+      "look": "both"
+    }
+  }
+}

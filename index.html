@@ -56,6 +56,7 @@
   .starting #view, .starting #field, .starting #back { opacity: 0; transition: opacity .3s; } .arrive #view, .arrive #field, .arrive #back { transition: opacity .9s; }
   #track { height: 100%; display: flex; will-change: transform; transition: transform .5s cubic-bezier(.22, 1, .36, 1); }
   #track.drag { transition: none; }
+  .page.left { visibility: visible !important; pointer-events: none; will-change: opacity; } .page.comes { opacity: 0; will-change: opacity; }
   .page[data-project] { overflow: hidden; }
   .page { position: relative; flex: 0 0 100%; height: 100%; text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 5px var(--bg); text-transform: var(--case, none); }
   /* While nobody is here the screen rests, black but for a dim clock that moves. */
@@ -102,7 +103,21 @@
     if (l.back !== shuffled) { shuffled = l.back; warm() }
     const p = names.indexOf(l.page)
     if (skins.includes(l.skin) && (l.skin !== common || JSON.stringify(l.own) !== JSON.stringify(own))) { common = l.skin; own = l.own || {}; wear(p >= 0 && p !== page ? 'slide' : true); remember('skin', common) }
-    if (p >= 0 && p !== page) { turn(nearest(p)); remember('page', l.page) }
+    if (p >= 0 && p !== page) { if (!document.hidden && !(trial && Math.abs(nearest(p) - page) < 2)) return dissolve(l.page); turn(nearest(p)); remember('page', l.page) }
+  }
+  // When nobody swiped, the pages do not slide. The new one is made ready unseen, and only then do they change places, so nothing heavy happens while it moves.
+  let fading
+  async function dissolve(name) {
+    if (fading) return
+    fading = true; const old = built[page], track = $('track')
+    try {
+      track.classList.add('drag'); turn(nearest(names.indexOf(name)), true); remember('page', name); const b = built[page], move = `translateX(${(page + laps * built.length - names.indexOf(old.file)) * 100}%)`
+      old.root.classList.add('left'); b.root.classList.add('comes')
+      const hold = old.root.animate({ transform: [move, move] }, { duration: 1e6 }); track.offsetHeight
+      await new Promise(r => setTimeout(r, 180)); await new Promise(requestAnimationFrame)
+      const out = old.root.animate({ opacity: [1, 0] }, { duration: 420, easing: 'ease-in-out', fill: 'forwards' }); b.root.animate({ opacity: [0, 1] }, { duration: 700, delay: 140, easing: 'cubic-bezier(.3, 0, .3, 1)', fill: 'backwards' }); b.root.classList.remove('comes')
+      await new Promise(r => setTimeout(r, 440)); old.root.classList.remove('left'); hold.cancel(); out.cancel()
+    } finally { if (!drag) track.classList.remove('drag'); fading = false }
   }
   const linked = async () => link ||= (await import(base + '/lib/look.js')).default({ base, follow, changed: d => { if (d.start) begin(d.start); else load(true) }, mine: () => built.length && { page: names[page], skin: common, own, back: shuffled } })
   let told = Number(localStorage.told) || 0, showing, announcing = true, words = w => w
@@ -143,8 +158,8 @@
   }
   // How often each page is opened, for the start animation with the towers.
   const visits = () => { try { return JSON.parse(localStorage.visits) || {} } catch { return {} } }
-  function turn(i) {
-    near(); const n = names.length || 1
+  function turn(i, still) {
+    if (!still) near(); const n = names.length || 1
     laps += Math.floor(i / n); page = (i % n + n) % n; see()
     place(); stand()
     const v = visits(); v[names[page]] = (v[names[page]] || 0) + 1; localStorage.visits = JSON.stringify(v)
@@ -301,8 +316,6 @@
     const own = tools.of(b.project), LOOKS = ['at', 'look', 'color', 'align', 'sep', 'move', 'font', 'digits']
     b.more = []
     return { ...own,
-      // One of the panel's backgrounds by name, or { shader, live, dots, smooth } to paint one.
-      background(x) { b.field = typeof x === 'string' ? x : ''; b.paint = x?.shader ? x : null; warm() },
       colors(c) {
         b.colors = c; b.sheet?.remove(); b.sheet = document.head.appendChild(document.createElement('style'))
         b.end.signal.addEventListener('abort', () => b.sheet.remove())
@@ -335,6 +348,9 @@
       every: (f, ms) => { const id = setInterval(f, ms); end.signal.addEventListener('abort', () => clearInterval(id)) },
       refit: (f, size) => b.refits.push([f, size]), // size: it only makes something fit.
       sound: () => { b.hears = true; return bands }, base,
+      tick: () => feel?.tick(), // One small tap under a finger that pulls something. Once for every step.
+      // One of the panel's backgrounds by name, or { shader, live, dots, smooth } to paint one.
+      background(x) { b.field = typeof x === 'string' ? x : ''; b.paint = x?.shader ? x : null; warm() },
       tint: color => { b.tint = color }, light: level => { b.level = level },
       // The same, with a project's own files and buttons.
       of: name => ({ ...tools, file: f => `${base}/project/${name}/${f.split('/').map(encodeURIComponent).join('/')}`, press: id => fetch(`${base}/widget/${name}.${encodeURIComponent(id)}`, { method: 'POST' }).catch(() => {}) }) }
@@ -373,7 +389,7 @@
       for (const b of built) if (!next.includes(b)) { b.end.abort(); b.root.remove() }
       next.forEach((b, i) => { if (track.children[i] !== b.root) track.insertBefore(b.root, track.children[i] || null) })
       laps = 0; at = 0; built = next; warm(); names = built.map(b => b.file); $('dots').replaceChildren()
-      root.lang = language.locale; words = ctx.t; announcing = settings.announce !== 'off'; night = settings.night; restAfter = settings.rest === 'off' ? 0 : Number(settings.rest) || 10; dusk()
+      root.lang = language.locale; words = ctx.t; announcing = settings.announce !== 'off'; feels = settings.haptics !== 'off'; feel?.set(); night = settings.night; restAfter = settings.rest === 'off' ? 0 : Number(settings.rest) || 10; dusk()
       faceOf = id => id && fonts.find(f => f.id === id)?.css; plain = { text, numbers, weight: settings.weight }
       panelField = settings.field; films = config.films || []; starts = settings.start || ''; startFilms = config.starts || []; restFilms = config.rests || []; restFilm = settings.restFilm || ''
       const worn = trial ? asked.get('skin') : common || stats?.look?.skin || saved('skin'), was = Math.max(0, skins.indexOf(common))
@@ -625,11 +641,14 @@
   let drag, swiped, held, wait
   // A control on the page asks for the finger. It gets it unless the page is already moving.
   const claim = () => { if (drag?.axis) return false; drag = null; return true }
+  // What a finger feels on buttons and on what it pulls.
+  let feels = true, feel
+  import(base + '/lib/touch.js').then(m => { feel = m.default(() => feels) }).catch(() => {})
   // Two quick taps make the iPhone show its magnifying glass. The second one is kept from the iPhone, and pressed here instead.
   let tapped = -9999, second
   document.addEventListener('touchstart', e => {
     const t = e.touches[0]; second = null
-    if (e.touches.length === 1 && performance.now() - tapped < 700 && e.cancelable) { e.preventDefault(); second = { on: e.target, x: t.clientX, y: t.clientY } }
+    if (e.touches.length === 1 && performance.now() - tapped < 700 && e.cancelable && !e.target.classList?.contains('felt')) { e.preventDefault(); second = { on: e.target, x: t.clientX, y: t.clientY } }
     tapped = performance.now()
   }, { passive: false })
   document.addEventListener('touchend', e => {

@@ -120,6 +120,12 @@ namespace Panel {
   }
 }
 '@
+# Real pixels, also when Windows makes everything larger.
+Add-Type -Namespace Panel -Name Screen -ReferencedAssemblies System.Drawing -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] static extern bool GetCursorPos(out System.Drawing.Point p); public static System.Drawing.Point Mouse() { System.Drawing.Point p; GetCursorPos(out p); return p; }'
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+[void][Panel.Screen]::SetProcessDPIAware()
+function Get-Picture($x, $y, $w, $h) { $b = New-Object Drawing.Bitmap $w, $h; $g = [Drawing.Graphics]::FromImage($b); try { $g.CopyFromScreen($x, $y, 0, 0, $b.Size) } finally { $g.Dispose() }; $b }
+function Get-Text($base64) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($base64)) }
 function Send-Key($vk, $flags) { [Panel.Keys]::keybd_event($vk, 0, $flags, [UIntPtr]::Zero) }
 # "win+shift+s" to key codes.
 function Get-KeyCode($name) {
@@ -172,6 +178,15 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       if (-not $s) { $s = Get-Player }
       if ($s) { [void](Wait-Op $(switch ($do) { play { $s.TryTogglePlayPauseAsync() } next { $s.TrySkipNextAsync() } prev { $s.TrySkipPreviousAsync() } }) ([bool])) }
       elseif ($do -eq 'play' -and $player -ne 'browser') { Start-Process 'spotify:'; $out.starting = $true }
+    } elseif ($line -match '^ask (\d+) (\w+) ?(\S*)$') {
+      $out.command = $true; $out.id = [int]$Matches[1]; $with = $Matches[3]; $out.said = ''
+      switch ($Matches[2]) {
+        text { $t = Get-Text $with; if ($t) { [Windows.Forms.Clipboard]::SetDataObject($t, $true, 10, 60) } }
+        read { $out.said = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([Windows.Forms.Clipboard]::GetText())) }
+        image { $b = [Drawing.Image]::FromFile((Get-Text $with)); try { [Windows.Forms.Clipboard]::SetDataObject($b, $true, 10, 60) } finally { $b.Dispose() } }
+        screen { $s = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = Get-Picture $s.X $s.Y $s.Width $s.Height; try { [Windows.Forms.Clipboard]::SetDataObject($b, $true, 10, 60) } finally { $b.Dispose() } }
+        color { $p = [Panel.Screen]::Mouse(); $b = Get-Picture $p.X $p.Y 1 1; try { $c = $b.GetPixel(0, 0) } finally { $b.Dispose() }; $out.said = '#{0:X2}{1:X2}{2:X2}' -f $c.R, $c.G, $c.B; [Windows.Forms.Clipboard]::SetDataObject($out.said, $true, 10, 60) }
+      }
     } elseif ($line -eq 'begin') { $out.command = $true; $s = Get-Player
       if ($s -and -not (Test-Playing $s)) { [void](Wait-Op ($s.TryPlayAsync()) ([bool])) }
     } elseif ($line -match '^player ?(\w*)$') { $out.command = $true; $player = $Matches[1]
@@ -197,11 +212,13 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
     } elseif ($line -eq 'front') { $out.command = $true; [void][Panel.Front]::Raise()
     } else {
       $out.idle = [Panel.Pc]::Idle()
+      # The game Steam says is running, or 0.
+      try { $out.game = [string][Microsoft.Win32.Registry]::GetValue('HKEY_CURRENT_USER\Software\Valve\Steam', 'RunningAppID', 0) } catch {}
       try { $out.muted = [Panel.Audio]::AllMuted(); $out.volume = [Panel.Audio]::Level(); $out.micMuted = [Panel.Audio]::Muted(1) } catch {}
       # What has come and gone since the computer started, on the connection that leads out.
       try {
         if (-not $net -or $net.OperationalStatus -ne 'Up') { $net = [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | Where-Object { $_.OperationalStatus -eq 'Up' -and ($_.GetIPProperties().GatewayAddresses | Where-Object { $_.Address.ToString() -ne '0.0.0.0' }) } | Select-Object -First 1 }
-        if ($net) { $n = $net.GetIPv4Statistics(); $out.bytesIn = $n.BytesReceived; $out.bytesOut = $n.BytesSent }
+        if ($net) { $n = $net.GetIPv4Statistics(); $out.bytesIn = $n.BytesReceived; $out.bytesOut = $n.BytesSent; $out.gateway = [string]($net.GetIPProperties().GatewayAddresses | Where-Object { $_.Address.AddressFamily -eq 'InterNetwork' } | Select-Object -First 1).Address }
       } catch { $net = $null }
       $s = Get-Player
       if ($s) {

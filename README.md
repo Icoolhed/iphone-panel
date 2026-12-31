@@ -26,7 +26,15 @@ It prints the address to open on the phone. In Safari, choose Share, then Add to
 
 The address holds a key, stored in `key.txt` and made on first start. Anyone on the network with that address can see the figures and press the buttons. Traffic is plain HTTP, so use it at home only. `node server.mjs 127.0.0.1` keeps it on the PC.
 
-To start it hidden every time you sign in to Windows, run `powershell -ExecutionPolicy Bypass -File autostart.ps1`. Add `-Remove` to undo.
+To start it hidden every time you sign in to Windows, run `powershell -ExecutionPolicy Bypass -File autostart.ps1`. Add `-Remove` to undo. It makes a task in Windows, which starts at once instead of after all other programs.
+
+To use it away from home, put [Tailscale](https://tailscale.com) on the PC and the phone and run this in PowerShell on the PC:
+
+```
+tailscale serve --bg --https=8447 --set-path=/k http://127.0.0.1:8377/k
+```
+
+Then http://localhost:8377/builder/phone shows the address as a code to scan. With `/k/me` at the end instead of the key, the address opens the panel only for the Tailscale account that owns the PC. The builder cannot be reached this way. Never open the port to the internet.
 
 ## Builder
 
@@ -87,6 +95,16 @@ The link and the code are kept in `private.json`, which is not in the repository
 
 Mute silences every device that plays, since programs like SteelSeries Sonar give each kind of sound a device of its own. The mixer, ChatMix and the single channels need Sonar in its classic mode, not streamer mode. Pull a channel up or down, or tap it to mute. Pull a channel up by its name to open its sound. One button goes between bass, voice, treble and boost and the bands of the equalizer (chat and mic have no boost in Sonar), and the star shows Sonar's presets with your favourites first. A page with the mixer does not change skin when you swipe up or down, and its text is always in the phone's own font. Pull it down by the name, or tap the arrow, to go back. A high boost can make loud parts of the music duck. ChatMix is pulled by its knob, and a tap sets it back to the middle. The Headphones button moves all of Sonar's channels between two devices with one tap, and shows which one is used. Choose the two and name them in the builder. Sonar's interface is not a public one, so an update can break this part.
 
+The headphones button goes between two outputs in Sonar. Each remembers its own volumes, chat mix and equalizer, kept in `ears.json` on the PC.
+
+## Discord
+
+The Discord page shows your voice channels and who is in them, and has buttons to mute, deafen, turn on the camera, share the screen and leave. It talks to the Discord program on the PC and needs an application ID of your own: make an application in the [developer portal](https://discord.com/developers/applications) with the redirect `http://127.0.0.1`, write its ID in the builder, and say yes in Discord. The panel can go to the page by itself when you join a call.
+
+## Vibration
+
+Buttons and sliders give a small tick on an iPhone. It can be turned off under Settings.
+
 ## Sparing the screen
 
 An OLED screen wears where it shows the same thing for a long time. After 10 minutes without use of the PC or the panel, the screen goes black but for a dim clock that moves each minute, and two hours later that goes out too. The first touch only wakes it. The time is under Settings in the builder. Everything also moves a few pixels each minute. Keep the phone's brightness low as well.
@@ -97,7 +115,7 @@ A real project can have a page of its own, designed for it. Claude Code makes on
 
 A page is a folder in `projects/`:
 
-- `meta.json`: `title`, and `session` (a Claude Code session id) or `match` (a pattern for the session's name).
+- `meta.json`: `title`, and `session` (a Claude Code session id) or `match` (a pattern for the session's name). With `needs`, a folder such as `~/GitHub/skybreak`, the page is only there on a computer that has it.
 - `page.js`: a module like `projects/skybreak/page.js`. Its update function gets the project's data as the first argument.
 - `data.json`: anything the page shows. `steps` is a list of `{ "text", "state", "note" }` with `done`, `now` or `left`, and `pictures` is `{ "id": { "file", "text" } }`, where a file can also be an mp4. `data.mjs` can be used instead, to read figures the project already keeps.
 

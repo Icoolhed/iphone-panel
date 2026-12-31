@@ -224,8 +224,8 @@
   }
   // A page has 12 columns and 6 rows. A widget is moved by pulling it and resized by its corner, right in the preview.
   const COLS = 12, ROWS = 6, hits = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
-  const sizes = { clock: [6, 2], date: [3, 2], cpu: [4, 3], gpu: [4, 3], ram: [4, 3], song: [7, 2], psgame: [7, 2], contributions: [12, 3], minute: [12, 1], volume: [6, 1], mixer: [6, 4], chatmix: [6, 1], stopwatch: [4, 2], note: [6, 2], calendar: [4, 4], net: [4, 2], countdown: [4, 2], zone: [4, 2], uptime: [4, 2], forecast: [6, 3], days: [6, 3], sun: [4, 3], moon: [3, 3], progress: [6, 2], spectrum: [6, 2], picture: [4, 3], next: [6, 3], todo: [6, 3], up: [6, 3], printer: [6, 2], own: [4, 3], claude: [6, 3] }
-  const small = { cpu: [2, 1], gpu: [2, 1], ram: [2, 1], clock: [2, 1], song: [3, 1], psgame: [3, 1], contributions: [6, 2], minute: [2, 1], volume: [2, 1], mixer: [4, 3], chatmix: [3, 1], calendar: [3, 3], forecast: [4, 2], days: [3, 2], sun: [3, 2], moon: [2, 2], progress: [2, 1], spectrum: [2, 1], picture: [2, 2], claude: [4, 2] }
+  const sizes = { clock: [6, 2], date: [3, 2], cpu: [4, 3], gpu: [4, 3], ram: [4, 3], song: [7, 2], psgame: [7, 2], contributions: [12, 3], minute: [12, 1], volume: [6, 1], mixer: [6, 4], chatmix: [6, 1], stopwatch: [4, 2], note: [6, 2], calendar: [4, 4], net: [4, 2], countdown: [4, 2], zone: [4, 2], uptime: [4, 2], forecast: [6, 3], days: [6, 3], sun: [4, 3], moon: [3, 3], progress: [6, 2], spectrum: [6, 2], picture: [4, 3], next: [6, 3], todo: [6, 3], up: [6, 3], servers: [6, 3], lag: [6, 3], qr: [4, 4], diff: [6, 4], rate: [4, 3], printer: [6, 2], own: [4, 3], claude: [6, 3] }
+  const small = { cpu: [2, 1], gpu: [2, 1], ram: [2, 1], clock: [2, 1], song: [3, 1], psgame: [3, 1], contributions: [6, 2], minute: [2, 1], volume: [2, 1], mixer: [4, 3], chatmix: [3, 1], calendar: [3, 3], forecast: [4, 2], days: [3, 2], sun: [3, 2], moon: [2, 2], progress: [2, 1], spectrum: [2, 1], picture: [2, 2], claude: [4, 2], servers: [3, 2], lag: [3, 2], qr: [3, 3], diff: [4, 2], rate: [3, 2] }
   const least = name => { const w = data.widgets.find(w => w.name === name); return small[w?.show] || (w?.show ? [2, 1] : [1, 1]) }
   // These have no place of their own on a page that arranges itself, so it gets a fixed layout.
   const FILMS = { rain: 'Rain on a window', aurora: 'Northern lights', stars: 'Milky Way', mountains: 'Night over mountains', moon: 'Moon in the clouds', pool: 'Light in water', sea: 'Dark sea', fire: 'Fire', sparks: 'Glowing sparks', bubbles: 'Bubbles', smoke: 'Smoke', hole: 'Black hole' }
@@ -248,7 +248,7 @@
     } })
     return el('div', { style: 'margin: -4px 0 12px' }, button('Add picture or film', () => file.click()), file)
   }
-  const PLACED = ['own', 'claude', 'volume', 'mixer', 'chatmix', 'stopwatch', 'note', 'calendar', 'minute', 'forecast', 'days', 'sun', 'moon', 'progress', 'spectrum', 'picture', 'psgame', 'next', 'todo', 'up', 'printer']
+  const PLACED = ['own', 'claude', 'volume', 'mixer', 'chatmix', 'stopwatch', 'note', 'calendar', 'minute', 'forecast', 'days', 'sun', 'moon', 'progress', 'spectrum', 'picture', 'psgame', 'next', 'todo', 'up', 'servers', 'lag', 'qr', 'diff', 'rate', 'printer']
   // The free place nearest to where it wants to be, smaller if it has to.
   function room(taken, [x, y, w, h], [minW, minH]) {
     for (let cut = 0; cut < 12; cut++) {
@@ -453,7 +453,7 @@
     save('saved', '', [...data.saved, { name: title, widget: w, place }])
   }
   // A button is the same button wherever it is, even if a program has changed its name since.
-  const does = w => JSON.stringify([w.do, w.key, w.open, w.minutes, w.do === 'headphones' ? w.with : undefined])
+  const does = w => JSON.stringify([w.do, w.key, w.open, w.minutes, ['headphones', 'copy', 'pull', 'clip'].includes(w.do) ? w.with : undefined])
   function bring(s) {
     const p = data.pages[page], alike = data.widgets.filter(w => s.widget.show ? flat(w) === flat(s.widget) : !w.show && does(w) === does(s.widget))
     const there = !s.widget.show && alike.find(w => p.widgets.includes(w.name))
@@ -519,10 +519,11 @@
   // What a widget did before you changed what it does, so changing back brings it back.
   const before = {}
   const CHANNELS = { master: 'Master', game: 'Game', chatRender: 'Chat', media: 'Media', aux: 'Aux', chatCapture: 'Mic' }
-  const WITH = { countdown: '2027-01-01', zone: 'Asia/Tokyo', disk: 'C:', note: '', weather: '', progress: 'year', picture: 'earth', up: 'Internet 1.1.1.1:443\nGitHub https://github.com', mixer: Object.keys(CHANNELS).join() }
+  const WITH = { countdown: '2027-01-01', zone: 'Asia/Tokyo', disk: 'C:', note: '', weather: '', progress: 'year', picture: 'earth', rate: 'USDSEK=X', up: 'Internet 1.1.1.1:443\nGitHub https://github.com', mixer: Object.keys(CHANNELS).join() }
   const typeOf = w => ['do', 'key', 'open', 'minutes', 'show'].find(k => w[k] !== undefined) || 'open'
   // Write the name of a program and choose it in the list, or write a web address.
-  let programs = []
+  let programs = [], games = []
+  fetch('/builder/games').then(r => r.ok ? r.json() : []).then(list => { games = list; keys.side = ''; if (data && document.activeElement?.closest('#side') === null) draw() }).catch(() => {})
   fetch('/builder/programs').then(r => r.ok ? r.json() : []).then(list => { programs = list; keys.side = ''; if (data && document.activeElement?.closest('#side') === null) draw() }).catch(() => {})
   // Two places for the sound to come out, and what they are called on the phone.
   let outputs = []
@@ -567,11 +568,13 @@
   }
   function pageSide() {
     const p = data.pages[page], w = widget()
+    if (/discord\.js$/i.test(p.file)) return [secret('discord', 'Application ID', 'From discord.com/developers'), field('On the phone', select(hidden().includes(p.file) ? 'off' : '', [['', 'Shown'], ['off', 'Hidden']], () => hide(p.file)))]
     if (!p.widgets) return []
     if (!w || !p.widgets.includes(picked)) return [
       field('Page name', input(p.title, title => { const { file, ...now } = data.pages[page]; type('page', bare(file), { ...now, title }) })),
       field('Background', select(p.field || '', [['', 'Same as the others'], ['waves', 'Waves'], ...BACKS()], v => change({ field: v || undefined, keep: v ? true : undefined }))), addPicture(f => change({ field: 'own:' + f, keep: true })),
       field('Colors', select(alone(p.file) ? own[p.file] : '', [['', 'Same as the others'], ...data.skins.map(s => [s.name + '.css', plain(s.name)])], keepTo)),
+      field('Opens with', select(p.game || '', [['', 'Nothing'], ['any', 'Any game'], ...games.map(g => [g.id, g.name]), ...p.game && p.game !== 'any' && !games.some(g => g.id === p.game) ? [[p.game, p.game]] : []], v => change({ game: v || undefined }))),
       field('On the phone', select(hidden().includes(p.file) ? 'off' : '', [['', 'Shown'], ['off', 'Hidden']], () => hide(p.file))),
       p.layout && button('Arrange by itself', () => change({ layout: undefined }), { disabled: p.widgets.length > 8 }), ' ',
       data.originals?.includes(plain(bare(p.file))) && button('Reset page', () => send({ op: 'reset', name: bare(data.pages[page].file) })), ' ',
@@ -580,9 +583,9 @@
     const clean = () => { const { name: _, ...now } = widget(); return now }
     const set = changes => save('widget', name, { ...clean(), ...changes }), write = changes => type('widget', name, { ...clean(), ...changes })
     const retype = t => { const { do: a, key, open, minutes, show, with: b, ...look } = clean(), was = before[name] ||= {}; was[kind] = { [kind]: w[kind], ...b !== undefined && { with: b } }; save('widget', name, { ...look, ...was[t] || { [t]: start[t] } }) }
-    const value = kind === 'do' ? select(w.do, [['mute', 'Mute'], ['mic', 'Mute mic'], ['play', 'Play / pause'], ['next', 'Next'], ['prev', 'Previous'], ['volup', 'Volume up'], ['voldown', 'Volume down'], ['headphones', 'Switch headphones'], ['lock', 'Lock PC']], v => set({ do: v }))
+    const value = kind === 'do' ? select(w.do, [['mute', 'Mute'], ['mic', 'Mute mic'], ['play', 'Play / pause'], ['next', 'Next'], ['prev', 'Previous'], ['volup', 'Volume up'], ['voldown', 'Volume down'], ['headphones', 'Switch headphones'], ['lock', 'Lock PC'], ['copy', 'Copy a text'], ['clean', 'Clean copied text'], ['dns', 'Flush DNS'], ['shot', 'Copy last screenshot'], ['screen', 'Copy the screen'], ['color', 'Pick color at the mouse'], ['clip', 'Save clip'], ['pull', 'Git pull'], ['pr', 'Latest pull request']], v => set({ do: v }))
       : kind === 'show' ? select(w.show, [['clock', 'Time'], ['date', 'Date'], ['cpu', 'Processor'], ['gpu', 'Graphics'], ['ram', 'Memory'], ['song', 'Now playing'], ['minute', 'Minute line'], ['contributions', 'GitHub days'], ['claude', "Claude's week"], ['claudeweek', 'Claude week, %'], ['claudeout', 'Claude runs out'], ['claudepace', 'Claude pace'], ['claudewords', 'Claude tokens today'], ['claudework', 'Claudes working'], ['today', 'GitHub today'], ['streak', 'GitHub streak'], ['year', 'GitHub total'], ['prs', 'GitHub pull requests'],
-        ['next', 'Next event'], ['todo', 'To do'], ['up', 'Up or down'], ['printer', '3D printer'], ['weather', 'Weather'], ['calendar', 'Calendar'], ['countdown', 'Days until'], ['zone', 'Time elsewhere'], ['stopwatch', 'Stopwatch'], ['volume', 'Volume'], ['mixer', 'Sonar mixer'], ['chatmix', 'Sonar ChatMix'], ['note', 'Note'], ['net', 'Network speed'], ['disk', 'Disk space'], ['uptime', 'Time since start'],
+        ['next', 'Next event'], ['todo', 'To do'], ['up', 'Up or down'], ['servers', 'Local servers'], ['lag', 'Lag'], ['qr', 'QR from clipboard'], ['diff', 'Compare two copies'], ['rate', 'Price'], ['printer', '3D printer'], ['weather', 'Weather'], ['calendar', 'Calendar'], ['countdown', 'Days until'], ['zone', 'Time elsewhere'], ['stopwatch', 'Stopwatch'], ['volume', 'Volume'], ['mixer', 'Sonar mixer'], ['chatmix', 'Sonar ChatMix'], ['note', 'Note'], ['net', 'Network speed'], ['disk', 'Disk space'], ['uptime', 'Time since start'],
         ['forecast', 'Next hours'], ['days', 'Next days'], ['sun', 'Sunrise and sunset'], ['moon', 'Moon'], ['feels', 'Feels like'], ['rain', 'Chance of rain'], ['wind', 'Wind'], ['air', 'Air quality'], ['progress', 'Time passed'], ['spectrum', 'Sound'], ['picture', 'Picture'], ['ping', 'Ping'], ['vram', 'Graphics memory'], ['watts', 'Graphics power'],
         ['psgame', 'PlayStation game'], ['pslevel', 'PlayStation level'], ['pstrophies', 'PlayStation trophies'], ['psplatinum', 'PlayStation platinum'], ['pshours', 'PlayStation hours'], ['psset', 'PlayStation trophy progress']], v => set({ show: v, with: WITH[v] }))
       : kind === 'minutes' ? input(w.minutes, v => write({ minutes: Math.max(1, Number(v) || 1) }), { type: 'number', min: 1 })
@@ -592,7 +595,7 @@
     const looks = { ...w.with && { volume: [['across', 'Lying down'], ['up', 'Standing up']] }, clock: CLOCK, zone: [CLOCK[1], CLOCK[0], ...CLOCK.slice(2)], date: [['number', 'Large day'], ['text', 'Whole date']], psgame: [['side', 'Cover and text'], ['text', 'Text'], ['cover', 'Cover']], song: [['side', 'Cover and text'], ['wide', 'Large cover'], ['text', 'Text'], ['cover', 'Cover']],
       claudeweek: METER.slice(1), cpu: METER, gpu: METER, ram: METER, disk: METER.slice(1), vram: METER.slice(1), rain: METER.slice(1), air: METER.slice(1), weather: [['number', 'Temperature'], ['range', 'With high and low'], ['outlook', 'With the sky'], ['sky', 'With a picture of the sky']], moon: [['ball', 'Moon'], ['name', 'With its phase']], progress: [['dots', 'Dots'], ...METER.slice(1)], spectrum: [['bars', 'Bars'], ['middle', 'From the middle'], ['blocks', 'Blocks'], ['wave', 'Wave']], picture: [['fill', 'Fill'], ['whole', 'Whole picture']] }[w.show] || (w.show ? null : [['both', 'Icon and name'], ['icon', 'Icon'], ['name', 'Name']])
     const color = input(mine.color || '#ececec', v => { const e = inside().querySelector(`[data-widget="${CSS.escape(name)}"]`); e?.style.setProperty('--text', v); clearTimeout(color.wait); color.wait = setTimeout(() => dress({ color: v }), 300) }, { type: 'color' })
-    const more = { countdown: ['Date', { type: 'date' }], disk: ['Drive'], weather: ['Place'], note: ['Text'] }[w.show]
+    const more = { countdown: ['Date', { type: 'date' }], disk: ['Drive'], weather: ['Place'], rate: ['Symbol', { placeholder: 'BTC-USD, USDSEK=X, AAPL' }], note: ['Text'] }[w.show]
     // Claude Code tells no other program how full its week is, so it is said here now and then.
     const limit = data.claude || {}, near = limit.resets && new Date(Date.parse(limit.resets) - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16), used = el('input', { type: 'number', min: 0, max: 100, value: '', placeholder: 'From Usage in Claude' }), again = el('input', { type: 'datetime-local', value: near || '' })
     const extra = /^claude(week|out|pace)?$/.test(w.show) ? [field('Used of the week now, %', used), field('Starts over', again), el('div', { style: 'margin-bottom: 14px' }, button('Save', () => send({ op: 'save', kind: 'claude', name: 'claude', data: { percent: used.value === '' ? NaN : Number(used.value), resets: again.value && new Date(again.value).toISOString() } })))]
@@ -600,6 +603,9 @@
       : w.show === 'printer' ? secret('printer', 'Access code', 'On the printer, under LAN only')
       : w.show === 'todo' ? field('One on each line', el('textarea', { value: (data.todo || []).join('\n'), rows: 8, oninput: e => { const lines = e.target.value.split('\n'); data.todo = lines; clearTimeout(e.target.wait); e.target.wait = setTimeout(() => send({ op: 'save', kind: 'todo', name: 'todo', data: lines }), 500) } }))
       : w.show === 'up' ? field('Name and address, one on each line', el('textarea', { value: w.with || '', rows: 5, oninput: e => write({ with: e.target.value }) }))
+      : w.do === 'copy' ? field('Text', el('textarea', { value: w.with || '', rows: 7, oninput: e => write({ with: e.target.value }) }))
+      : w.do === 'pull' ? field('Folder', input(w.with || '', v => write({ with: v }), { placeholder: 'C:\\…' }))
+      : w.do === 'clip' ? field('Shortcut that saves the clip', input(w.with || '', v => write({ with: v }), { placeholder: 'alt+s' }))
       : w.show === 'volume' ? field('Of', select(w.with || '', [['', 'The computer'], ...Object.entries(CHANNELS).map(([c, n]) => [c, 'Sonar: ' + n])], v => set({ with: v || undefined, label: CHANNELS[v] || 'Volume' })))
       : w.show === 'mixer' ? el('div', { className: 'row', style: 'margin-bottom: 14px' }, Object.entries(CHANNELS).map(([c, n]) => { const on = (w.with || '').split(','); return button(n, () => { const next = Object.keys(CHANNELS).filter(k => (k === c) !== on.includes(k)); if (next.length) set({ with: next.join() }) }, { className: on.includes(c) ? 'on' : '' }) }))
       : w.show === 'progress' ? field('Of', select(w.with || 'year', [['day', 'The day'], ['week', 'The week'], ['month', 'The month'], ['year', 'The year']], v => set({ with: v })))
@@ -615,7 +621,7 @@
       w.show === 'song' && field('Shows, on every page', playerChoice()),
       w.show === 'song' && mine.look !== 'text' && field('Animation', select(mine.move || '', [['', 'None'], ['zoom', 'Slow zoom']], move => dress({ move: move || undefined }))),
       ['clock', 'zone'].includes(w.show) && ['plain', 'number', 'long', 'thousandths'].includes(mine.look || looks[0][0]) && field('Between the numbers', select(mine.sep || ':', [[':', '12:30'], ['.', '12.30'], [',', '12,30'], ['·', '12·30'], ['-', '12-30'], [' ', '12 30']], sep => dress({ sep }))),
-      !['contributions', 'minute', 'volume', 'mixer', 'chatmix', 'calendar', 'forecast', 'days', 'sun', 'spectrum', 'picture'].includes(w.show) && field('Side', select(mine.align || '', [['', 'Left'], ['center', 'Middle'], ['right', 'Right']], align => dress({ align: align || undefined }))),
+      !['contributions', 'minute', 'volume', 'mixer', 'chatmix', 'calendar', 'forecast', 'days', 'sun', 'spectrum', 'picture', 'servers', 'lag', 'qr', 'diff', 'rate'].includes(w.show) && field('Side', select(mine.align || '', [['', 'Left'], ['center', 'Middle'], ['right', 'Right']], align => dress({ align: align || undefined }))),
       !['sun', 'spectrum', 'picture'].includes(w.show) && field('Font', select(mine.font || '', [['', 'Same as the page'], ...data.fonts.map(f => [f.id, `${f.group}: ${f.name}`])], font => dress({ font: font || undefined }))),
       (['clock', 'zone', 'cpu', 'gpu', 'ram', 'disk', 'net', 'uptime', 'countdown', 'weather', 'date', 'today', 'streak', 'year', 'prs', 'feels', 'rain', 'wind', 'air', 'ping', 'vram', 'watts', 'progress', 'pslevel', 'pstrophies', 'psplatinum', 'pshours', 'psset'].includes(w.show) && !['dots', 'analog', 'words', 'text', 'bar', 'ring'].includes(mine.look)) && field('Numbers', select(mine.digits || '', [['', '0 1 2 3'], ['han', '〇 一 二 三'], ['formal', '零 壹 贰 叁'], ['arabic', '٠ ١ ٢ ٣'], ['hindi', '० १ २ ३'], ['thai', '๐ ๑ ๒ ๓']], digits => dress({ digits: digits || undefined }))),
       field('Color', color), mine.color && el('div', { style: 'margin: -4px 0 12px' }, button('Color from the skin', () => dress({ color: undefined }))),
@@ -807,6 +813,8 @@
       field('Red at night', select(s.night || '', [['', 'Never'], ['20-7', '20 to 7'], ['21-7', '21 to 7'], ['22-7', '22 to 7'], ['23-8', '23 to 8'], ['0-24', 'Always']], night => setting({ night }))),
       field('Black screen when you are away', select(s.rest || '', [['5', 'After 5 minutes'], ['', 'After 10 minutes'], ['30', 'After 30 minutes'], ['60', 'After an hour'], ['off', 'Never']], rest => setting({ rest }))),
       field('Announce new projects', select(s.announce || '', [['', 'Yes'], ['off', 'No']], announce => setting({ announce }))),
+      field('Touch can be felt', select(s.haptics || '', [['', 'Yes'], ['off', 'No']], haptics => setting({ haptics }))),
+      field('Show Discord when you join a call', select(s.callPage || '', [['', 'Yes'], ['off', 'No']], callPage => setting({ callPage }))),
       field('Start animation', select(s.start || '', [['', 'A new one each time'], ['page', 'One that suits the page'], ...(data.starts.length ? [['film', 'One of my films']] : []), ...STARTS, ...REELS(), ['off', 'Off']], start => setting({ start }))),
       data.rests.length > 0 && field('Film when it goes black', select(s.restFilm || '', [['', 'A new one each time'], ...data.rests.map(f => [f, f]), ['off', 'Off']], restFilm => setting({ restFilm }))),
       field('Player shows', playerChoice()),

@@ -1,0 +1,73 @@
+{
+  "title": "Game",
+  "widgets": [
+    "lag",
+    "gpu",
+    "download",
+    "save-clip",
+    "02-mic",
+    "01-mute",
+    "06-discord"
+  ],
+  "field": "off",
+  "game": "any",
+  "layout": {
+    "lag": {
+      "at": [
+        0,
+        0,
+        7,
+        4
+      ]
+    },
+    "gpu": {
+      "at": [
+        8,
+        0,
+        4,
+        2
+      ],
+      "look": "number"
+    },
+    "download": {
+      "at": [
+        8,
+        2,
+        4,
+        2
+      ]
+    },
+    "save-clip": {
+      "at": [
+        0,
+        4,
+        3,
+        2
+      ]
+    },
+    "02-mic": {
+      "at": [
+        3,
+        4,
+        3,
+        2
+      ]
+    },
+    "01-mute": {
+      "at": [
+        6,
+        4,
+        3,
+        2
+      ]
+    },
+    "06-discord": {
+      "at": [
+        9,
+        4,
+        3,
+        2
+      ]
+    }
+  }
+}

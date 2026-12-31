@@ -1,1 +1,1 @@
-{ "title": "Skybreak", "match": "minecraft flight|skybreak", "show": "always" }
+{ "title": "Skybreak", "needs": "~/GitHub/skybreak", "match": "minecraft flight|skybreak", "show": "always" }

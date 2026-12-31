@@ -13,7 +13,11 @@ import claude from './claude.mjs'
 import life from './life.mjs'
 import * as sonar from './sonar.mjs'
 import makeReels from './reels.mjs'
-import { spawn, spawnSync } from 'node:child_process'
+import makeDiscord from './discord.mjs'
+import qr from './lib/qr.js'
+import { readText } from './files.mjs'
+import makeDesk, { pageFor } from './desk.mjs'
+import { spawn, spawnSync, execFile } from 'node:child_process'
 import net from 'node:net'
 import readline from 'node:readline'
 import { fileURLToPath } from 'node:url'
@@ -76,6 +80,12 @@ function traffic(down, up) {
   if (counted && down >= counted.down && up >= counted.up) state.net = { down: (down - counted.down) / (now - counted.at) * 1000, up: (up - counted.up) / (now - counted.at) * 1000 }
   counted = { down, up, at: now }
 }
+// Something the helper is asked for, and its answer.
+const waits = new Map(); let asked = 0
+const ask = line => new Promise((done, fail) => {
+  const id = ++asked, late = setTimeout(() => { waits.delete(id); fail(new Error('no answer')) }, 6000)
+  waits.set(id, m => { clearTimeout(late); m.error ? fail(new Error(m.error)) : done(m.said) }); hands.stdin.write(`ask ${id} ${line}\n`)
+})
 // One helper reads and one presses, so a button never waits for a slow answer from a music player.
 let helper, hands
 function start(use) {
@@ -87,10 +97,13 @@ function start(use) {
       const m = JSON.parse(line)
       if (m.error) console.error('media:', m.error)
       else if (m.starting) begin()
+      if (m.id) { waits.get(m.id)?.(m); waits.delete(m.id) }
       else if (!m.command) {
         // The cover is only sent when it may have changed. The panel fetches it by its id.
-        const { art: cover, bytesIn, bytesOut, ...media } = m
+        const { art: cover, bytesIn, bytesOut, gateway, game, ...media } = m
         traffic(bytesIn, bytesOut)
+        if (gateway !== undefined) state.gateway = gateway
+        if (game !== undefined) desk.game(game)
         if (cover !== undefined || !m.title) art = Buffer.from(cover || '', 'base64')
         state.media = { ...media, art: art.length ? createHash('sha1').update(art).digest('hex') : '' }
       }
@@ -155,6 +168,23 @@ claude(dir, () => Date.now() - lastSeen < 10000 && shown().some(w => /^claude/.t
 // The next event, things to do, what is up, and the printer.
 const day = life(dir, state, () => shown(), () => Date.now() - lastSeen < 10000)
 
+// Servers, the way to the internet, and the page that comes when a game starts.
+const desk = makeDesk({ dir, state, shown: () => shown(), seen: () => Date.now() - lastSeen < 10000, ask, act,
+  goTo(game, before) {
+    const pages = shownPages().filter(f => /\.json$/.test(f)).map(file => ({ file, game: json('pages/' + file, {}).game })), here = pages.find(p => p.file === look.page)
+    if (!game) { if (here?.game && shownPages().includes(before)) show({ page: before }); return }
+    const page = pageFor(pages, game); if (!page || page === look.page) return before
+    const from = before || look.page; show({ page }); return from
+  } })
+
+// Going into a voice channel brings up the Discord page, and hanging up brings back the one before. Turn the page yourself and it stays where you put it.
+let beforeCall = ''
+const discord = makeDiscord(dir, () => json('private.json', {}).discord, () => {
+  const page = json('settings.json', {}).callPage !== 'off' && shownPages().find(f => /discord\.\w+$/i.test(f))
+  if (page && look.page && page !== look.page) { beforeCall = look.page; show({ page }) }
+  return !!beforeCall
+}, () => { const page = beforeCall; beforeCall = ''; if (shownPages().includes(page)) show({ page }) })
+
 // Hands over to a fresh copy of itself, but only if the new code can be read.
 // Disks and the weather are only read for the widgets that show them.
 const used = show => list('widgets', '.json').map(f => json('widgets/' + f, {})).filter(w => w.show === show && w.with).map(w => String(w.with))
@@ -201,7 +231,7 @@ const whereTo = async () => { try { state.output = await sonar.output() } catch 
 setInterval(() => { if (Date.now() - lastSeen < 10000 && shown().some(w => w.do === 'headphones')) mixing = mixing.then(whereTo) }, 2000)
 function swap(w) {
   const [usual, other] = pair(w)
-  if (usual && other) mixing = mixing.then(async () => { try { await sonar.setOutput(await sonar.output() === usual ? other : usual) } catch (e) { console.error('sonar:', e.message) } await whereTo() })
+  if (usual && other) mixing = mixing.then(async () => { try { const now = await sonar.output(); await sonar.wearOther(now, now === usual ? other : usual) } catch (e) { console.error('sonar:', e.message) } await whereTo() })
 }
 function mixTo(channel, to) {
   const key = channel + (/^o/.test(to) ? ' mute' : ''), waiting = wishes.size > 0
@@ -235,7 +265,7 @@ const builder = makeBuilder(dir, projects, () => {
 
 // Everything the panel shows is read from these files on every request, so changes show up by themselves.
 const at = (...p) => path.join(dir, ...p)
-const read = (...p) => fs.readFileSync(at(...p), 'utf8').replace(/^\uFEFF/, '')
+const read = (...p) => readText(at(...p))
 const list = (folder, ...ext) => fs.readdirSync(at(folder)).filter(f => ext.includes(path.extname(f))).sort()
 function json(file, broken) { try { return JSON.parse(read(file)) } catch { return broken } }
 const sum = data => createHash('sha1').update(data).digest('hex').slice(0, 10)
@@ -264,7 +294,7 @@ async function space(name) {
   if (!s.data) await s.busy
   return s.data
 }
-const LIB = ['buttons.js', 'announce.js', 'field.js', 'start.js', 'look.js']
+const LIB = ['buttons.js', 'qr.js', 'announce.js', 'field.js', 'start.js', 'look.js', 'touch.js']
 const films = () => (fs.existsSync(at('films')) ? list('films', '.mp4') : []).map(f => f.slice(0, -4)), STARTED = Date.now(), reels = makeReels(dir)
 function config(preview) {
   const settings = { language: 'en', font: '', numbers: '', weight: '', night: '', announce: '', field: '', rest: '', ...json('settings.json', {}) }
@@ -388,6 +418,8 @@ function panel(req, res, preview, what, arg, to, ...more) {
     const picture = what === 'picture' && projects.picture(decodeURIComponent(arg || ''))
     if (picture) return media(req, res, picture)
     if (what === 'sound') return listen(req, res)
+    if (what === 'discord' && !arg) return discord.watch(res)
+    if (what === 'discord' && arg === 'face' && /^\d{5,20}$/.test(to) && /^(none|\w{8,64})$/.test(more[0])) { discord.face(to, more[0] === 'none' ? '' : more[0]).then(d => { res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=604800' }); res.end(d) }, () => send(res, 502, 'text/plain', '')); return }
     if (what === 'space' && Object.hasOwn(SPACE, arg)) return space(arg).then(d => { if (d) { res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=600' }); res.end(d) } else send(res, 502, 'text/plain', 'No picture') })
     if (what === 'moon') return media(req, res, at('lib', 'moon.jpg'))
     if (what === 'film' && films().some(f => f + '.mp4' === arg)) return media(req, res, at('films', arg))
@@ -409,6 +441,7 @@ function panel(req, res, preview, what, arg, to, ...more) {
       let page, skin, own; try { ({ page, skin, own } = JSON.parse(body)) } catch {}
       const all = allPages(), skins = list('skins', '.css'), given = Object.entries(own || {})
       if (!shownPages().includes(page) || !skins.includes(skin) || !given.every(([p, f]) => all.includes(p) && (!f || skins.includes(f)))) return send(res, 409, 'text/plain', 'Not here')
+      if (page !== look.page && beforeCall) { beforeCall = ''; discord.stay() }
       if (page !== look.page || skin !== look.skin || given.length) show({ page, skin, own: Object.fromEntries(Object.entries({ ...look.own, ...own }).filter(([, f]) => f)) })
       if (given.length) keep()
       send(res, 200, 'application/json', JSON.stringify(look))
@@ -431,15 +464,52 @@ function panel(req, res, preview, what, arg, to, ...more) {
   if (req.method === 'POST' && what === 'eq' && to === 'preset' && /^[0-9a-f-]{36}$/.test(more[0])) { mixing = mixing.then(() => sonar.choose(more[0])).catch(e => console.error('sonar:', e.message)); return send(res, 204, 'text/plain') }
   if (req.method === 'POST' && what === 'eq' && sonar.CHANNELS.includes(arg) && /^[a-z]{1,10}\d{0,2}$/.test(to) && /^-?\d{1,2}(\.\d)?$/.test(more[0])) { toneTo(arg, to, Number(more[0])); return send(res, 204, 'text/plain') }
   if (req.method === 'POST' && what === 'todo' && day.turn(arg)) return send(res, 200, 'application/json', JSON.stringify(state.todo))
+  if (req.method === 'POST' && what === 'servers' && /^[pd][0-9a-f]{1,64}$/.test(arg)) { desk.change(arg, to).then(ok => send(res, ok ? 200 : 409, 'application/json', JSON.stringify(state.servers)), e => { console.error('servers:', e.message.split('\n')[0]); send(res, 500, 'text/plain', 'Failed') }); return }
+  if (req.method === 'POST' && what === 'discord' && /^[a-z]{3,8}$/.test(arg)) { if (arg === 'open') act('open shell:AppsFolder\\com.squirrel.Discord.Discord'); else { if (arg === 'join') { beforeCall = ''; discord.stay() } discord.press(arg, to, more[0]).catch(e => console.error('discord:', e.message)) } return send(res, 204, 'text/plain') }
+  // What is on the clipboard is only read when it is asked for.
+  if (req.method === 'POST' && what === 'clipboard') { desk.clipboard().then(t => send(res, 200, 'text/plain', t.slice(0, arg === 'all' ? 60000 : 800)), () => send(res, 500, 'text/plain', '')); return }
+  const answers = req.method === 'POST' && what === 'widget' && list('widgets', '.json').find(f => encodeURIComponent(f.slice(0, -5)) === arg), button = answers && json('widgets/' + answers, {})
+  if (desk.knows(button)) { desk.press(button).then(a => send(res, 200, 'application/json', JSON.stringify(a))); return }
   if (req.method === 'POST' && what === 'widget' && press(arg)) return send(res, 204, 'text/plain')
   send(res, 404, 'text/plain', 'Not found')
 }
 
+// The address for the phone as a code to scan: through Tailscale if it serves this port, and at home. Only on this computer, since the address holds the key.
+function phone(res) {
+  execFile('tailscale', ['serve', 'status', '--json'], { windowsHide: true, timeout: 5000 }, (e, out) => {
+    const all = []
+    try {
+      for (const [host, { Handlers }] of Object.entries(JSON.parse(out).Web || {})) for (const [at, h] of Object.entries(Handlers)) {
+        const to = /^http:\/\/(?:127\.0\.0\.1|localhost):(\d+)(\/k)?\/?$/.exec(h.Proxy || '')
+        if (to && Number(to[1]) === PORT && (at === '/' && !to[2] || at.replace(/\/$/, '') === '/k' && to[2])) all.push(['Anywhere, with Tailscale', 'https://' + host.replace(/:443$/, '')])
+      }
+    } catch {}
+    for (const [n, a] of Object.entries(os.networkInterfaces())) for (const x of a) if (x.family === 'IPv4' && !x.internal && /^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./.test(x.address) && !/vEthernet|VirtualBox|Ethernet 2/.test(n)) all.push(['At home', `http://${x.address}:${PORT}`])
+    const code = text => { const m = qr(text), n = m.length; return `<svg viewBox="-4 -4 ${n + 8} ${n + 8}" shape-rendering="crispEdges"><path fill="#fff" d="M-4-4h${n + 8}v${n + 8}H-4z"/><path d="${m.flatMap((r, y) => r.map((on, x) => on ? `M${x} ${y}h1v1h-1z` : '')).join('')}"/></svg>` }
+    res.setHeader('Referrer-Policy', 'no-referrer')
+    send(res, 200, 'text/html', `<!doctype html><meta charset="utf-8"><title>Phone</title><style>body{margin:0;min-height:100vh;display:flex;flex-wrap:wrap;gap:72px;align-items:center;justify-content:center;background:#000;color:#fff;font:600 20px system-ui}figure{margin:0}svg{width:300px;display:block;border-radius:14px}figcaption{margin-top:18px}</style>` + all.map(([name, to]) => `<figure>${code(to + '/k/' + KEY)}<figcaption>${name}</figcaption></figure>`).join(''))
+  })
+}
+
+// /k/me through Tailscale Serve: whoever is signed in as the owner of this computer is sent on to the panel, so the key never has to be written anywhere.
+// Tailscale itself says who is asking, and only it can come from this computer with that name. Straight from the network the name could be made up.
+function me(req, res) {
+  const who = req.headers['tailscale-user-login'], no = () => send(res, 404, 'text/plain', 'Not found')
+  if (!who || !req.headers['x-forwarded-for'] || !/^(::ffff:)?127\.0\.0\.1$|^::1$/.test(req.socket.remoteAddress || '')) return no()
+  execFile('tailscale', ['status', '--json', '--peers=false'], { windowsHide: true, timeout: 5000, maxBuffer: 5e6 }, (e, out) => {
+    let owner; try { const s = JSON.parse(out); owner = s.User[s.Self.UserID].LoginName } catch {}
+    if (!owner || who !== owner) return no()
+    res.writeHead(302, { Location: '/k/' + KEY, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); res.end()
+  })
+}
+
 const server = http.createServer((req, res) => {
   const [, first, second, ...rest] = new URL(req.url, 'http://x').pathname.split('/')
+  if (first === 'k' && second === 'me' && !rest.length && req.method === 'GET') return me(req, res)
   if (first === 'k' && second === KEY) return panel(req, res, false, ...rest)
   // What the builder saves is on the phone at once.
   if (first === 'builder' && second === 'api' && req.method === 'POST') res.on('finish', () => { delete versions.false; delete versions.true; shuffle(); tell({}); hear(); tune(); helper.stdin.write('now\n') })
+  if (first === 'builder' && second === 'phone' && local(req)) return phone(res)
   if (first === 'builder' && local(req)) return second === 'preview' ? panel(req, res, true, ...rest) : (delete versions.true, builder(req, res, second))
   send(res, 404, 'text/plain', 'Not found')
 }).listen(PORT, HOST, () => {

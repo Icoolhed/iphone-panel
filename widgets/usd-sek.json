@@ -1,0 +1,5 @@
+{
+  "label": "USD/SEK",
+  "show": "rate",
+  "with": "USDSEK=X"
+}

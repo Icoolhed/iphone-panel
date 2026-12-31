@@ -1,0 +1,35 @@
+{
+  "title": "Prices",
+  "widgets": [
+    "usd-sek",
+    "bitcoin",
+    "stockholm-30"
+  ],
+  "field": "off",
+  "layout": {
+    "bitcoin": {
+      "at": [
+        0,
+        0,
+        12,
+        3
+      ]
+    },
+    "usd-sek": {
+      "at": [
+        0,
+        3,
+        6,
+        3
+      ]
+    },
+    "stockholm-30": {
+      "at": [
+        6,
+        3,
+        6,
+        3
+      ]
+    }
+  }
+}

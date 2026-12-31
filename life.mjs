@@ -1,6 +1,7 @@
 // The day: the next thing in the calendar, a list of things to do, what is up or down, and the 3D printer.
 // The calendar's link and the printer's code are kept in private.json, and never leave this computer other than to the calendar and the printer.
 import fs from 'node:fs'
+import { readText } from './files.mjs'
 import net from 'node:net'
 import tls from 'node:tls'
 import http from 'node:http'
@@ -9,7 +10,7 @@ import path from 'node:path'
 import dgram from 'node:dgram'
 
 const DAY = 864e5
-export const load = (dir, file, empty) => { try { return JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')) } catch { return empty } }
+export const load = (dir, file, empty) => { try { return JSON.parse(readText(path.join(dir, file))) } catch { return empty } }
 export const store = (dir, file, data) => { const to = path.join(dir, file); fs.writeFileSync(to + '.new', JSON.stringify(data, null, 2) + '\n'); fs.renameSync(to + '.new', to) }
 
 // Calendars (iCalendar, RFC 5545). A time is first the numbers on the clock where the event is, and then a real moment.

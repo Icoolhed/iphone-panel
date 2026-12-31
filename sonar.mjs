@@ -78,6 +78,35 @@ export async function eq(channel) {
   const c = await chosen(channel), { simple, bands } = controls(c), plain = all => all.map(({ set, put, hz, ...one }) => ({ ...one, value: Math.round(one.value * 10) / 10 }))
   return { id: c.id, simple: plain(simple), bands: plain(bands) }
 }
+// Each headphone has a profile of its own: how loud every channel is, the chat mix, and which preset the channels have and how it is set.
+// What the one you leave has is kept until you come back. One that has not been used before starts with the sound that is there. The microphone is left alone.
+const EARS = new URL('./ears.json', import.meta.url), HEARD = ['game', 'chatRender', 'media', 'aux']
+async function profile() {
+  const now = await levels(), configs = {}
+  for (const c of await call('/configs/selected')) if (HEARD.includes(c.virtualAudioDevice)) configs[c.virtualAudioDevice] = { id: c.id, data: c.data, ...curves[c.id] && { curve: curves[c.id] } }
+  return { volumes: Object.fromEntries(['master', ...HEARD].filter(c => now[c]).map(c => [c, now[c].level])), mix: now.chatMix?.level, configs }
+}
+export async function wearOther(from, to) {
+  let ears = {}; try { ears = JSON.parse(fs.readFileSync(EARS, 'utf8')) } catch {}
+  const now = await profile(), next = ears[to] || {}, volumes = next.volumes || {}, own = HEARD.filter(c => c in volumes && c in now.volumes)
+  // What is to be lower gets lower first, so nothing is too loud in the ears for a moment. If the output cannot be changed, all is as before.
+  const lower = own.filter(c => volumes[c] < now.volumes[c])
+  try { for (const c of lower) await setLevel(c, volumes[c]); await setOutput(to) } catch (e) { for (const c of lower) await setLevel(c, now.volumes[c]).catch(() => {}); throw e }
+  if (from) { ears[from] = now; fs.writeFileSync(EARS, JSON.stringify(ears)) }
+  // Each part gets its chance, even if one of them fails.
+  const bad = [], go = f => f().catch(e => bad.push(e.message)), all = next.configs ? await call('/configs').catch(() => []) : []
+  for (const channel of HEARD) {
+    const mine = next.configs?.[channel], c = mine && all.find(c => c.id === mine.id && c.virtualAudioDevice === channel); if (!c) continue
+    if (mine.curve) curves[c.id] = mine.curve
+    if (JSON.stringify(c.data) !== JSON.stringify(mine.data)) await go(() => call('/configs', 'PUT', JSON.stringify({ ...c, data: mine.data })))
+    if (c.id !== now.configs[channel]?.id) await go(() => choose(c.id))
+  }
+  if (Object.keys(curves).length) fs.writeFile(CURVES, JSON.stringify(curves), () => {})
+  // The master moves the others with it, so it goes first.
+  if ('master' in volumes && volumes.master !== now.volumes.master) { await go(() => setLevel('master', volumes.master)); for (const c of own) await go(() => setLevel(c, volumes[c])) } else for (const c of own) if (volumes[c] > now.volumes[c]) await go(() => setLevel(c, volumes[c]))
+  if (typeof next.mix === 'number' && next.mix !== now.mix) await go(() => setBalance(next.mix))
+  if (bad.length) throw new Error('not all of the profile could be set: ' + bad[0])
+}
 // The presets of a channel: the favourites as they stand in Sonar, then your own, then the ones that come with it.
 export const presets = async channel => (await call('/configs')).filter(c => c.virtualAudioDevice === channel)
   .sort((a, b) => b.isFavorite - a.isFavorite || (a.isFavorite ? a.favoritePosition - b.favoritePosition : a.isPreset - b.isPreset || a.name.localeCompare(b.name)))

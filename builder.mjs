@@ -1,6 +1,7 @@
 // The builder's side of the server: reads and writes the panel's files.
 // Only this computer can reach it, because a widget can open any program.
 import { load, store, todos } from './life.mjs'
+import { steamGames } from './desk.mjs'
 import { outputs } from './sonar.mjs'
 import fs from 'node:fs'
 import { execFile } from 'node:child_process'
@@ -28,7 +29,8 @@ const programs = () => apps ||= new Promise(done => execFile('powershell.exe', [
   try { done(JSON.parse(out).map(a => ({ name: a.Name, open: /^https?:/.test(a.AppID) ? a.AppID : 'shell:AppsFolder\\' + a.AppID })).sort((a, b) => a.name.localeCompare(b.name))) } catch { apps = null; done([]) }
 }))
 
-export const local = req => LOCAL.has(req.socket.remoteAddress) && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '')
+// What comes through a proxy, such as Tailscale Serve, also comes from this computer, but from someone else.
+export const local = req => !req.headers['x-forwarded-for'] && !req.headers.forwarded && LOCAL.has(req.socket.remoteAddress) && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '')
 
 // The iPhone's own fonts, the free ones in fonts/library, and any font file put in fonts/.
 export function fonts(dir) {
@@ -72,6 +74,7 @@ export function builder(dir, projects, restart, renamed) {
       // A widget from a project has the project's name in front.
       const widgets = p.widgets.map(w => (String(w).split('.', 3).map(safe).length < 3 ? w : safe(w))), page = { title: String(p.title), widgets }
       if (p.field) { page.field = String(p.field); if (p.keep) page.keep = true } // keep: chosen by hand, so the shuffle leaves it alone.
+      if (/^(any|\d{1,10})$/.test(p.game || '')) page.game = p.game // Comes by itself when that game starts.
       if (p.layout) page.layout = Object.fromEntries(widgets.filter(w => p.layout[w]).map(w => {
         const { at, look, color, align, sep, move, font, digits } = p.layout[w]
         if (!Array.isArray(at) || at.length !== 4 || !at.every(Number.isInteger) || at[0] < 0 || at[1] < 0 || at[2] < 1 || at[3] < 1 || at[0] + at[2] > 12 || at[1] + at[3] > 6) throw new Error('bad place')
@@ -81,7 +84,7 @@ export function builder(dir, projects, restart, renamed) {
       write('pages', safe(name) + '.json', page)
     },
     skin(name, css) { fs.writeFileSync(at('skins', named(name) + '.css'), String(css)) },
-    settings(_, s) { write('.', 'settings.json', Object.fromEntries(['language', 'font', 'numbers', 'weight', 'night', 'announce', 'field', 'rest', 'order', 'start', 'restFilm', 'sound', 'player', 'hidden', 'skinEvery', 'skinFrom', 'skinLikes', 'backEvery', 'backFrom', 'backLikes'].map(k => [k, String(s[k] ?? '')]))) },
+    settings(_, s) { write('.', 'settings.json', Object.fromEntries(['language', 'font', 'numbers', 'weight', 'night', 'announce', 'haptics', 'callPage', 'field', 'rest', 'order', 'start', 'restFilm', 'sound', 'player', 'hidden', 'skinEvery', 'skinFrom', 'skinLikes', 'backEvery', 'backFrom', 'backLikes'].map(k => [k, String(s[k] ?? '')]))) },
     language(name, l) {
       Intl.getCanonicalLocales(l.locale) // Throws on a code that does not exist, which would stop the clock.
       write('languages', safe(name) + '.json', { name: String(l.name), locale: l.locale, words: l.words })
@@ -107,10 +110,11 @@ export function builder(dir, projects, restart, renamed) {
   // The calendar's link and the printer's code. The builder is only told whether they are there.
   actions.private = (_, given) => {
     const now = load(dir, 'private.json', {})
-    for (const k of ['calendar', 'printer']) if (given[k] !== undefined) {
+    for (const k of ['calendar', 'printer', 'discord']) if (given[k] !== undefined) {
       const x = String(given[k]).trim()
       if (x && k === 'calendar' && !x.split(/\s+/).every(l => /^(webcal|https):\/\/[^\s/]+\/\S+$/i.test(l))) throw new Error('A calendar link starts with webcal:// or https://')
       if (x && k === 'printer' && !/^[\w-]{4,32}$/.test(x)) throw new Error('The access code is the short code on the screen of the printer')
+      if (x && k === 'discord' && !/^\d{17,20}$/.test(x)) throw new Error('The application ID is a long number')
       if (x) now[k] = x; else delete now[k]
     }
     store(dir, 'private.json', now)
@@ -188,6 +192,7 @@ export function builder(dir, projects, restart, renamed) {
     if (req.method === 'GET' && !what) return send(200, 'text/html', read('builder.html'))
     if (req.method === 'GET' && what === 'programs') return programs().then(list => send(200, 'application/json', JSON.stringify(list)))
     if (req.method === 'GET' && what === 'outputs') return outputs().catch(() => []).then(list => send(200, 'application/json', JSON.stringify(list)))
+    if (req.method === 'GET' && what === 'games') { steamGames().then(g => send(200, 'application/json', JSON.stringify(g))); return }
     if (req.method === 'GET' && what === 'icons') return send(200, 'application/json', read('icon-library.json'))
     if (req.method === 'GET' && what === 'api') return send(200, 'application/json', JSON.stringify(all()))
     // Browsers always say where a POST comes from. Only the builder's own page may change files.

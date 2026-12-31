@@ -2,6 +2,7 @@
 // A project may also have its own files (pictures, fonts, code) and widgets/, which can be put on any page.
 // The session that works on it is followed too: is it working, and the steps of its plan. Nothing else is read from its log.
 import fs from 'node:fs'
+import { readText } from './files.mjs'
 import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -10,7 +11,7 @@ import { createHash } from 'node:crypto'
 const claude = path.join(os.homedir(), '.claude')
 const FILE = /\.(js|css|json|glsl|svg|jpe?g|png|webp|gif|mp4|webm|woff2?|ttf|otf|glb|gltf|bin|wasm|txt)$/i
 const PICTURE = /\.(jpe?g|png|webp|gif|mp4|webm)$/i, DAY = 864e5
-const json = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) } catch { return null } }
+const json = file => { try { return JSON.parse(readText(file)) } catch { return null } }
 const files = (folder, ext) => { try { return fs.readdirSync(folder).filter(f => f.endsWith(ext)) } catch { return [] } }
 const alive = pid => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } }
 const text = (x, max = 160) => String(x ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
@@ -56,7 +57,9 @@ export function projects(dir) {
 
   const announce = (kind, name, title, minutes) => { event = { n: Date.now(), kind, page: 'project:' + name, title, minutes } }
   const changed = name => Math.max(...['page.js', 'data.json', 'meta.json'].map(f => { try { return fs.statSync(at(name, f)).mtimeMs } catch { return 0 } }))
-  const metas = () => files(at(), '').filter(n => fs.existsSync(at(n, 'page.js'))).map(name => ({ show: 'auto', ...json(at(name, 'meta.json')), name }))
+  // A page that `needs` a folder is only there on a computer that has it, so an example does not show up at somebody else's.
+  const here = m => !m.needs || fs.existsSync(path.resolve(String(m.needs).replace(/^~(?=[\\/])/, () => os.homedir())))
+  const metas = () => files(at(), '').filter(n => fs.existsSync(at(n, 'page.js'))).map(name => ({ show: 'auto', ...json(at(name, 'meta.json')), name })).filter(here)
   const sessions = () => files(path.join(claude, 'sessions'), '.json').map(f => json(path.join(claude, 'sessions', f))).filter(s => s?.sessionId && alive(s.pid))
   const own = (m, all) => all.filter(s => s.sessionId === m.session || (m.match && new RegExp(m.match, 'i').test(s.name || ''))).sort((a, b) => b.updatedAt - a.updatedAt)[0]
 

@@ -1,0 +1,58 @@
+{
+  "title": "Servers",
+  "widgets": [
+    "servers",
+    "services",
+    "latest-pr",
+    "git-pull",
+    "flush-dns"
+  ],
+  "field": "off",
+  "layout": {
+    "servers": {
+      "at": [
+        0,
+        0,
+        7,
+        6
+      ],
+      "font": "share-tech-mono"
+    },
+    "services": {
+      "at": [
+        8,
+        0,
+        4,
+        3
+      ],
+      "font": "share-tech-mono"
+    },
+    "latest-pr": {
+      "at": [
+        8,
+        3,
+        4,
+        1
+      ],
+      "font": "share-tech-mono"
+    },
+    "git-pull": {
+      "at": [
+        8,
+        4,
+        4,
+        1
+      ],
+      "font": "share-tech-mono"
+    },
+    "flush-dns": {
+      "at": [
+        8,
+        5,
+        4,
+        1
+      ],
+      "font": "share-tech-mono"
+    }
+  }
+}
